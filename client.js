@@ -973,6 +973,18 @@ function useComposerField(React,record,name,initial,canWrite=()=>true) {
 .lm-discussionCard strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lm-discussionCard small,.lm-discussionCard span {color:var(--dsw-alias-label-secondary)}
 @media(max-width:760px){.lm-roomPane.lm-topicOpen{padding-inline-end:0}.lm-discussionPane{width:min(100%,26rem)}}
+
+.lm-discussionPane header {gap:12px}
+.lm-discussionPane header button {flex:none}
+.lm-topicHeading {display:grid;min-width:0;gap:4px}
+.lm-topicHeading small {color:var(--dsw-alias-label-secondary)}
+.lm-topicHeading strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lm-discussionCard[aria-expanded=true] {border-color:var(--dsw-alias-brand-primary)}
+.lm-main {container:lm-workspace / inline-size}
+@container lm-workspace (max-width:760px) {
+  .lm-roomPane.lm-topicOpen {padding-inline-end:0}
+  .lm-discussionPane {width:100%}
+}
     /* @ux-shell:message-styles:end */
 /* @ux-shell:inbox-styles:start */
 .lm-inboxWorkbench{display:flex;flex-direction:column;min-height:0;flex:1;padding:20px;overflow:hidden;color:var(--dsw-alias-label-primary)}
@@ -3482,6 +3494,16 @@ function RoomTabs(props) {
       const [draft,setDraft]=React.useState('');
       const [busy,setBusy]=React.useState(false);
       const [error,setError]=React.useState('');
+      const closeButton=React.useRef(null);
+      const root=rows.find(row=>projectMessage(row.message.text).kind==='discussion');
+      const title=(root && projectMessage(root.message.text).text.split('\n')[0]) || '话题讨论';
+      React.useEffect(()=>{
+        const button=closeButton.current;
+        if (!button) return;
+        const opener=button.ownerDocument.activeElement;
+        button.focus();
+        return ()=>{ if (opener?.isConnected) opener.focus(); };
+      },[]);
       async function reply() {
         if (busy || !draft.trim()) return;
         setBusy(true);
@@ -3493,8 +3515,10 @@ function RoomTabs(props) {
           await onRefresh();
         } catch(e) { setError(errorText(e)); } finally {setBusy(false);}
       }
-      return h('aside',{className:'lm-discussionPane','aria-label':'话题讨论'},
-        h('header',null,h('strong',null,'话题讨论'),h('button',{className:'lm-btn',onClick:onClose,'aria-label':'关闭话题'},'关闭')),
+      return h('aside',{className:'lm-discussionPane','aria-label':title,onKeyDown:e=>{
+        if (e.key==='Escape' && !e.nativeEvent?.isComposing) { e.stopPropagation(); onClose(); }
+      }},
+        h('header',null,h('div',{className:'lm-topicHeading'},h('small',null,'话题讨论 · '+rows.length+' 条发言'),h('strong',{title},title)),h('button',{ref:closeButton,className:'lm-btn',onClick:onClose,'aria-label':'关闭话题'},'关闭')),
         h('div',{className:'lm-topicPosts'},...rows.map(({message,deviceLabel})=>
           h('article',{key:JSON.stringify([message.from?.nodeId,message.id])},
             h('strong',null,message.from?.title||message.from?.name||deviceLabel),
@@ -4426,7 +4450,7 @@ function RoomTabs(props) {
                 if (topics.has(topic.id)) {
                   const posts=topics.get(topic.id);
                   const root=posts.find(row=>projectMessage(row.message.text).kind==='discussion');
-                  return h('button',{type:'button',key:topic.id,className:'lm-discussionCard',onClick:()=>setOpenTopic({roomId,id:topic.id})},
+                  return h('button',{type:'button',key:topic.id,className:'lm-discussionCard','aria-expanded':selectedTopic===topic.id,onClick:()=>setOpenTopic({roomId,id:topic.id})},
                     h('small',null,'讨论话题'),h('strong',null,root?projectMessage(root.message.text).text:'查看话题'),h('span',null,posts.length+' 条发言 ›'));
                 }
                 if (topic.kind==='task') message={...message,text:'任务 · '+topic.text};

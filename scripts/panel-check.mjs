@@ -1874,6 +1874,11 @@ await switchTo(TopicRoom);
 checks.push(['topic leaves one card and no replies in the project chat',count('lm-discussionCard')===1&&!lastText.includes('只在侧栏显示的发言')]);
 await clickOn(TopicRoom,'lm-discussionCard');
 checks.push(['opening the topic shows its agent replies in the side panel',count('lm-discussionPane')===1&&lastText.includes('只在侧栏显示的发言')&&lastText.includes('研究员')]);
+const topicCard=()=>lastNodes.find(n=>hasClass(n,'lm-discussionCard'));
+checks.push(['selected discussion exposes title and expanded state',topicCard().props['aria-expanded']===true && lastNodes.find(n=>hasClass(n,'lm-discussionPane')).props['aria-label']==='项目讨论示例']);
+lastNodes.find(n=>hasClass(n,'lm-discussionPane')).props.onKeyDown({key:'Escape',stopPropagation(){}});
+await settleIn(TopicRoom);
+checks.push(['Escape returns to the collapsed discussion card',count('lm-discussionPane')===0 && topicCard().props['aria-expanded']===false]);
 let failed = 0;
 for (const [label, ok] of checks) {
   if (!ok) failed += 1;

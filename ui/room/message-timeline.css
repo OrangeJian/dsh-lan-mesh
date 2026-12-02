@@ -53,3 +53,15 @@
 .lm-discussionCard strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lm-discussionCard small,.lm-discussionCard span {color:var(--dsw-alias-label-secondary)}
 @media(max-width:760px){.lm-roomPane.lm-topicOpen{padding-inline-end:0}.lm-discussionPane{width:min(100%,26rem)}}
+
+.lm-discussionPane header {gap:12px}
+.lm-discussionPane header button {flex:none}
+.lm-topicHeading {display:grid;min-width:0;gap:4px}
+.lm-topicHeading small {color:var(--dsw-alias-label-secondary)}
+.lm-topicHeading strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lm-discussionCard[aria-expanded=true] {border-color:var(--dsw-alias-brand-primary)}
+.lm-main {container:lm-workspace / inline-size}
+@container lm-workspace (max-width:760px) {
+  .lm-roomPane.lm-topicOpen {padding-inline-end:0}
+  .lm-discussionPane {width:100%}
+}
