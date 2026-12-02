@@ -3494,6 +3494,7 @@ function RoomTabs(props) {
       const [draft,setDraft]=React.useState('');
       const [busy,setBusy]=React.useState(false);
       const [error,setError]=React.useState('');
+      const sending=React.useRef(false);
       const closeButton=React.useRef(null);
       const root=rows.find(row=>projectMessage(row.message.text).kind==='discussion');
       const title=(root && projectMessage(root.message.text).text.split('\n')[0]) || '话题讨论';
@@ -3505,7 +3506,9 @@ function RoomTabs(props) {
         return ()=>{ if (opener?.isConnected) opener.focus(); };
       },[]);
       async function reply() {
-        if (busy || !draft.trim()) return;
+        if (readOnly || sending.current || !draft.trim()) return;
+        sending.current=true;
+        setError('');
         setBusy(true);
         try {
           const value = await call('roomSay',{room:roomId+'#discussion/'+topic,text:draft.trim()});
@@ -3513,7 +3516,7 @@ function RoomTabs(props) {
           const failed = value?.delivered?.find(row=>row.ok===false);
           setError(failed ? failed.error || COPY.deliverFailed : '');
           await onRefresh();
-        } catch(e) { setError(errorText(e)); } finally {setBusy(false);}
+        } catch(e) { setError(errorText(e)); } finally {sending.current=false; setBusy(false);}
       }
       return h('aside',{className:'lm-discussionPane','aria-label':title,onKeyDown:e=>{
         if (e.key==='Escape' && !e.nativeEvent?.isComposing) { e.stopPropagation(); onClose(); }
@@ -3525,8 +3528,13 @@ function RoomTabs(props) {
             h('p',null,projectMessage(message.text).text),
             ...(message.attachments??[]).map(ref=>h(AttachmentCard,{key:ref.blobId,refData:ref,roomId}))))),
         error?h('p',{role:'alert'},error):null,
-        !readOnly?h('footer',null,h('textarea',{value:draft,disabled:busy,'aria-label':'回复话题',placeholder:'回复这个话题…',onChange:e=>setDraft(e.target.value)}),
-          h('button',{className:'lm-btn',disabled:busy||!draft.trim(),onClick:reply},'发送回复')):null);
+        !readOnly?h('footer',null,h('textarea',{value:draft,readOnly:busy,'aria-label':'回复话题','aria-keyshortcuts':'Control+Enter Meta+Enter',placeholder:'回复这个话题…',onChange:e=>setDraft(e.target.value),onKeyDown:e=>{
+            if (e.key==='Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent?.isComposing && e.nativeEvent?.keyCode!==229) {
+              e.preventDefault();
+              void reply();
+            }
+          }}),
+          h('button',{className:'lm-btn',disabled:busy||!draft.trim(),title:'Ctrl+Enter 或 ⌘+Enter 发送',onClick:reply},busy?'发送中…':'发送回复')):null);
     }
 
     function RoomPane(props) {

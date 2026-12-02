@@ -1868,14 +1868,26 @@ const discussionId='13579000-0000-4000-8000-000000000001';
 const topicMessages=['discussion','reply'].map((kind,i)=>({kind:'room-message',id:'post-'+i,room:'room-topic',
   from:{nodeId:'node-a',sessionId:i?'agent':'human',title:i?'研究员':'Owner'},
   text:'[LAN '+kind+' '+discussionId+']\n'+(i?'只在侧栏显示的发言':'项目讨论示例')}));
+const discussionSends=[];
 const TopicRoom=()=>h(window.__roomPane,{room:{id:'room-topic'},sessionId:'human',self:answers.snapshot.self,
-  call:async method=>method==='roomDetail'?{room:{id:'room-topic',members:[human],tasks:[]},viewer:{isMember:true},messages:topicMessages}:{}});
+  call:async method=>method==='roomDetail'?{room:{id:'room-topic',members:[human],tasks:[]},viewer:{isMember:true},messages:topicMessages}:method==='roomSay'?discussionSends.push(method):{}});
 await switchTo(TopicRoom);
 checks.push(['topic leaves one card and no replies in the project chat',count('lm-discussionCard')===1&&!lastText.includes('只在侧栏显示的发言')]);
 await clickOn(TopicRoom,'lm-discussionCard');
 checks.push(['opening the topic shows its agent replies in the side panel',count('lm-discussionPane')===1&&lastText.includes('只在侧栏显示的发言')&&lastText.includes('研究员')]);
 const topicCard=()=>lastNodes.find(n=>hasClass(n,'lm-discussionCard'));
 checks.push(['selected discussion exposes title and expanded state',topicCard().props['aria-expanded']===true && lastNodes.find(n=>hasClass(n,'lm-discussionPane')).props['aria-label']==='项目讨论示例']);
+const replyField=()=>lastNodes.find(n=>n.props['aria-label']==='回复话题');
+replyField().props.onChange({target:{value:'讨论回复'}});
+await settleIn(TopicRoom);
+const keyReply=extra=>replyField().props.onKeyDown({key:'Enter',preventDefault(){},...extra});
+keyReply({});
+keyReply({ctrlKey:true,nativeEvent:{isComposing:true}});
+checks.push(['newline and IME confirmation preserve the discussion draft',discussionSends.length===0 && replyField().props.value==='讨论回复']);
+keyReply({metaKey:true});
+keyReply({ctrlKey:true});
+await settleIn(TopicRoom);
+checks.push(['discussion send shortcut submits once and clears the draft',discussionSends.length===1 && replyField().props.value==='']);
 lastNodes.find(n=>hasClass(n,'lm-discussionPane')).props.onKeyDown({key:'Escape',stopPropagation(){}});
 await settleIn(TopicRoom);
 checks.push(['Escape returns to the collapsed discussion card',count('lm-discussionPane')===0 && topicCard().props['aria-expanded']===false]);
