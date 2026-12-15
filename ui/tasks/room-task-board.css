@@ -84,3 +84,23 @@
   .lm-taskBoardGroup .lm-boardActions button {flex:1 1 auto;min-height:36px}
   .lm-taskBoardLanes .lm-taskBoardGroup {padding:8px}
 }
+
+/* Lane navigation and project location move the view only. */
+.lm-taskBoardJump {display:flex;flex-wrap:wrap;gap:6px}
+.lm-taskBoardJump .lm-laneJump {padding:4px 10px;font-size:12px;white-space:nowrap}
+.lm-taskBoardJump .lm-laneJump[aria-current=true] {border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
+.lm-taskBoardGroup[data-empty=true] {min-height:0;padding-block:8px;gap:4px;background:none;border-style:dashed}
+.lm-taskBoardGroup[data-empty=true] h2 {border-bottom:0;padding-bottom:0;color:var(--dsw-alias-label-secondary)}
+.lm-boardFocused {border-color:var(--dsw-alias-brand-primary);box-shadow:var(--lmr-shadow-card)}
+.lm-boardText {display:grid;gap:4px;min-width:0}
+.lm-boardClamp {display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.lm-boardMore {justify-self:start;padding:2px 8px;font-size:12px}
+.lm-boardWaiting {color:var(--dsw-alias-label-secondary);font-size:12px}
+.lm-taskBoardGroup:focus-visible {outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
+/* Below this width a sideways lane hides more than it shows, so the lanes
+   stack and the jump bar becomes the way to move between them. */
+@container lm-task-board (max-width:480px) {
+  .lm-taskBoardLanes {grid-auto-flow:row;grid-auto-columns:minmax(0,1fr);overflow-x:visible;scroll-snap-type:none}
+  .lm-taskBoardLanes .lm-taskBoardGroup {scroll-snap-align:none}
+  .lm-taskBoardJump {flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
+}

@@ -65,3 +65,7 @@
   .lm-roomPane.lm-topicOpen {padding-inline-end:0}
   .lm-discussionPane {width:100%}
 }
+/* A reply that landed while its topic was closed, and new posts the reader
+   has not scrolled to, are announced instead of moving the view. */
+.lm-topicUnread {justify-self:start;padding:1px 8px;border-radius:999px;font-size:12px;color:var(--dsw-alias-brand-primary,#315ecc);background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1)}
+.lm-topicMissed {align-self:center;position:sticky;bottom:4px}
