@@ -3761,6 +3761,7 @@ function RoomTabs(props) {
             messages: Array.isArray(value?.messages) ? value.messages : [],
             viewer: value?.viewer ?? null,
             projects:value?.projects??[],projectTasks:value?.projectTasks===true,autoPlan:value?.autoPlan===true,
+            projectMode:value?.projectMode??null,
             error: '',
           });
         } catch (error) {
@@ -3781,6 +3782,48 @@ function RoomTabs(props) {
           stop();
         };
       }, [load]);
+
+      /**
+       * A device that is not the project Leader has no local ledger to read.
+       * Its board is a projection fetched from the authoritative Leader, and it
+       * is only fetched while the task tab is actually open, on a slower beat
+       * than the local room poll.
+       */
+      const [remoteBoard, setRemoteBoard] = React.useState({ status: 'idle', projects: [], skipped: [], error: '' });
+      const remoteBoardSequence = React.useRef(0);
+      const loadRemoteBoard = React.useCallback(async (manual = false) => {
+        if (!draftLifetime.current.alive) return;
+        const request = ++remoteBoardSequence.current;
+        // Only a reader who pressed refresh sees the busy state; the poll must
+        // never make the board flicker every five seconds.
+        if (manual) setRemoteBoard((current) => ({ ...current, status: 'loading' }));
+        try {
+          const value = await call('roomProjectBoard', { room: roomId });
+          if (!draftLifetime.current.alive || request !== remoteBoardSequence.current) return;
+          setRemoteBoard({ status: 'ready', projects: Array.isArray(value?.projects) ? value.projects : [],
+            skipped: Array.isArray(value?.skipped) ? value.skipped : [], error: '' });
+        } catch (error) {
+          if (draftLifetime.current.alive && request === remoteBoardSequence.current) {
+            setRemoteBoard((current) => ({ ...current, status: 'error', error: errorText(error) }));
+          }
+        }
+      }, [call, roomId]);
+      const claimRemoteItem = React.useCallback(async (project, item) => {
+        // The claim is pinned to the exact generation and revision on screen;
+        // the Leader refuses anything else instead of guessing.
+        await call('roomProjectClaim', { room: roomId, projectId: project.id, itemId: item.id,
+          generation: project.generation, revision: project.revision });
+        await loadRemoteBoard();
+      }, [call, roomId, loadRemoteBoard]);
+      const remoteBoardOn = detail.projectMode?.boardFromLeader === true && panelTab === 'tasks';
+      React.useEffect(() => {
+        if (!remoteBoardOn) return;
+        let live = true;
+        const tick = () => { if (live) loadRemoteBoard(); };
+        tick();
+        const stop = every(5000, tick);
+        return () => { live = false; stop(); };
+      }, [remoteBoardOn, loadRemoteBoard]);
 
       /**
        * Read this node's skill catalogue once per room visit.
@@ -4403,7 +4446,13 @@ function RoomTabs(props) {
                       h('span',null,'已从会话定位到项目'),
                       h('button',{type:'button',className:'lm-btn lm-btnSmall lm-taskFocusBack',onClick:()=>setPanelTab('chat')},'返回会话'))
                   : null,
-                h(RoomTaskBoard, { key: roomId, h, React, modelOf: roomTaskBoardView, self,
+                detail.projectMode?.boardFromLeader === true
+                  ? h(RemoteProjectBoard, { key: 'remote-'+roomId, h, React, room: view,
+                      projects: remoteBoard.projects, skipped: remoteBoard.skipped,
+                      error: remoteBoard.status === 'error' ? remoteBoard.error : '',
+                      refreshing: remoteBoard.status === 'loading',
+                      onRefresh: () => loadRemoteBoard(true), onClaim: claimRemoteItem })
+                  : h(RoomTaskBoard, { key: roomId, h, React, modelOf: roomTaskBoardView, self,
                   projects:detail.projects,canArchiveRoom:isLeader && !roomArchived,
                   focusProjectId,onFocusProject:setFocusProjectId,
                   error:detail.status==='error'?detail.error:'',refreshing:detail.status==='loading',
@@ -4418,8 +4467,7 @@ function RoomTabs(props) {
                   },
                   room: view.id === roomId ? view : {id:roomId,tasks:[]}, onRefresh: () => load(),
                   renderTask: row => h(TaskItem,{key:row.key,task:row.task}),
-                }),
-                isLeader && !roomArchived && members.length > 0
+                }),                isLeader && !roomArchived && members.length > 0
                   ? h(
                       'div',
                       { className: 'lm-task' },
@@ -5805,6 +5853,8 @@ function roomTaskBoardView({rooms, projects, self, query='', status='all', assig
         ...scope, key:JSON.stringify([room.id,'project',project.id]), project, title:text(project.title) || project.id,
         status:lane, statusLabel:project.status === 'planning' ? '规划中' : statusLabel(lane,project.status),
         assigneeName:nameOf(project.leaderKey), owners, items, detail,
+        // Who may still be named as a承接人, with the display name the room uses.
+        candidateOptions:list(project.candidates).filter(text).map(key => ({key,name:nameOf(key)})),
       });
     }
   }
@@ -5880,6 +5930,9 @@ function RoomBoardCardContent({h,React,row,onAction,onRefresh}) {
     approve:['批准方案','确认批准'], accept:['验收通过','确认验收'], reject:['退回修改','确认退回','退回原因'],
     claim:['认领','确认认领'], report:['提交成果','确认提交','成果说明'], rework:['重新派发','确认派发'],
     archive:['归档','确认归档'], archiveRoom:['归档','确认归档'],
+    // Item-level decisions and the two ways out of "nobody claimed".
+    acceptItem:['验收这项','确认验收'], rejectItem:['退回这项','确认退回','退回原因'],
+    assign:['指定承接人','确认指定','承接人','select'], reinvite:['重新邀请认领','确认重新邀请'],
   };
   function choose(next) {
     setChoice(next);
@@ -5888,14 +5941,16 @@ function RoomBoardCardContent({h,React,row,onAction,onRefresh}) {
   }
   async function submit() {
     const {action,itemId} = choice;
-    if (lock.current || (labels[action][2] && !draft.trim())) return;
+    const [,,field,kind] = labels[action];
+    if (lock.current || (field && !draft.trim())) return;
     lock.current = true;
     setPending(true);
     setError('');
     try {
       const input = itemId ? {itemId} : {};
-      if (action === 'reject') input.reason = draft.trim();
+      if (action === 'reject' || action === 'rejectItem') input.reason = draft.trim();
       if (action === 'report') input.summary = draft.trim();
+      if (kind === 'select') input.workerKey = draft;
       const result = await onAction(action,project ?? {id:row.task.id,roomId:row.roomId},input);
       if (result?.ok === false) throw new Error(result.message || result.error?.message || result.code || '提交失败');
       choose(null);
@@ -5915,7 +5970,9 @@ function RoomBoardCardContent({h,React,row,onAction,onRefresh}) {
           onClick:() => choose({action,itemId:item?.id})},labels[action][0])));
     }
     if (choice.itemId !== item?.id || !available.includes(choice.action)) return null;
-    const [label,confirm,field] = labels[choice.action];
+    const [label,confirm,field,kind] = labels[choice.action];
+    const options = kind === 'select' ? (row.candidateOptions ?? []) : [];
+    const ready = !field || (kind === 'select' ? options.length > 0 && !!draft : !!draft.trim());
     return h('div',{className:'lm-boardConfirm','aria-busy':pending,onKeyDown:e => {
       // A Chinese IME owns Enter and Escape while a candidate is open; the
       // confirmation must wait for the composition to finish.
@@ -5924,7 +5981,12 @@ function RoomBoardCardContent({h,React,row,onAction,onRefresh}) {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); void submit(); }
     }},
       h('strong',null,label+' · '+title),
-      field ? h('label',null,field+'（必填）',h('textarea',{rows:3,required:true,autoFocus:true,disabled:pending,value:draft,
+      field && kind === 'select'
+        ? h('label',null,field+'（必填）',h('select',{required:true,autoFocus:true,disabled:pending || options.length===0,value:draft,
+            onChange:e => setDraft(e.target.value)},
+            h('option',{value:''},options.length ? '请选择' : '没有可指定的成员'),
+            ...options.map(option => h('option',{key:option.key,value:option.key},option.name+' · '+option.key))))
+        : field ? h('label',null,field+'（必填）',h('textarea',{rows:3,required:true,autoFocus:true,disabled:pending,value:draft,
         'aria-keyshortcuts':'Control+Enter Meta+Enter',
         onCompositionStart:() => { composing.current = true; },
         onCompositionEnd:() => { composing.current = false; },
@@ -5934,7 +5996,7 @@ function RoomBoardCardContent({h,React,row,onAction,onRefresh}) {
         // the room instead of guessed at.
         onRefresh ? h('button',{type:'button',className:'lm-btn',disabled:pending,onClick:onRefresh},'刷新状态') : null) : null,
       h('div',{className:'lm-boardActions'},
-        h('button',{type:'button',className:'lm-btn',autoFocus:!field,disabled:pending || (!!field && !draft.trim()),onClick:submit},
+        h('button',{type:'button',className:'lm-btn',autoFocus:!field,disabled:pending || !ready,onClick:submit},
           pending ? '提交中…' : confirm),
         h('button',{type:'button',className:'lm-btn',disabled:pending,onClick:() => choose(null)},'取消')));
   }
@@ -5946,10 +6008,21 @@ function RoomBoardCardContent({h,React,row,onAction,onRefresh}) {
     if (project.status === 'review') management.push('accept','reject');
     if (project.status === 'accepted' && project.canArchive !== false) management.push('archive');
     if (project.canRework === true) management.push('rework');
+    if (project.canReinvite === true) management.push('reinvite');
   }
   function itemActions(item) {
+    if (item.canAcceptItem === true || item.canRejectItem === true) {
+      const available = [];
+      if (item.canAcceptItem === true) available.push('acceptItem');
+      if (item.canRejectItem === true) available.push('rejectItem');
+      const extra = [];
+      if (item.canReport === true) extra.push('report');
+      if (item.canAssign === true) extra.push('assign');
+      return h('div',null,actions([...available,...extra],item));
+    }
     if (!['claiming','active','blocked'].includes(project.status)) return null;
     if (item.canReport === true) return actions(['report'],item);
+    if (item.canAssign === true) return actions(['assign'],item);
     if (project.canClaim === true && item.status === 'claiming' && !item.workerKey) return actions(['claim'],item);
     return null;
   }
@@ -5957,6 +6030,7 @@ function RoomBoardCardContent({h,React,row,onAction,onRefresh}) {
     ['planned','待确认'],
     ['pending','待确认'], ['claiming','待认领'], ['ready','待开始'], ['queued','已排队'],
     ['active','进行中'], ['running','执行中'], ['blocked','受阻'], ['failed','失败'],
+    ['waiting','等待前置验收'],
     ['review','待验收'], ['done','已提交'], ['succeeded','执行成功'], ['accepted','已验收'], ['archived','已归档'],
   ]);
   const history = Array.isArray(project.history) ? project.history.filter(entry => text(entry?.summary) || text(entry?.reason)) : [];
@@ -5967,11 +6041,22 @@ function RoomBoardCardContent({h,React,row,onAction,onRefresh}) {
     longText('goal',project.goal),
     projectWaiting ? h('p',{className:'lm-boardWaiting'},projectWaiting) : null,
     text(project.reason) ? h('p',{className:'lm-boardReason'},project.reason) : null,
+    // The ledger's own explanation of a wait or a delivery gap, never a guess.
+    project.stall && text(project.stall.message) ? h('p',{className:'lm-boardReason'},
+      '等待恢复：'+project.stall.message+(project.stall.attempts>1?'（已重试 '+project.stall.attempts+' 次）':'')) : null,
+    project.deliveryGap ? h('p',{className:'lm-boardReason'},
+      '目标卡片未送达全部成员（'+project.deliveryGap.code+'），进度以本看板为准。') : null,
     items.length ? h('h3',null,'任务分工') : null,
     ...items.map(item => h('div',{key:item.id,className:'lm-boardWork'},
       h('strong',null,text(item.title) || item.id),
       longText('detail-'+item.id,item.detail),
       h('small',{title:text(item.workerKey)},(item.workerName || '未分配')+' · '+(states.get(item.status) || text(item.status) || '状态未知')),
+      Array.isArray(item.dependsOn) && item.dependsOn.length
+        ? h('small',{className:'lm-boardWaiting'},'前置分工：'+item.dependsOn.map(id => {
+            const dep = items.find(row => row.id === id);
+            return (dep ? text(dep.title) : '#'+id)+'（'+(dep?.status === 'accepted' ? '已验收' : '待验收')+'）';
+          }).join('、'))
+        : null,
       longText('summary-'+item.id,item.summary),
       text(item.reason) ? h('p',{className:'lm-boardReason'},item.reason) : null,
       ...item.artifacts.map((a,i) => h('div',{key:i,className:'lm-boardArtifact'},
@@ -6034,7 +6119,9 @@ function RoomTaskBoard(props) {
     // Keep the native card expanded across refreshes. Reset any decision UI
     // if the project, fixed result or permission scope has changed.
     const snapshot = JSON.stringify([row.key,p.revision,p.status,p.executionId,p.resultHash,
-      !!onAction,p.canManage,p.canArchive,p.canRework,p.canClaim,row.items.map(i => [i.id,i.status,i.workerKey,i.canReport])]);
+      !!onAction,p.canManage,p.canArchive,p.canRework,p.canClaim,p.canReinvite,
+      row.items.map(i => [i.id,i.status,i.workerKey,i.canReport,i.canAssign,i.canAcceptItem,i.canRejectItem]),
+      row.candidateOptions?.map(o => o.key)]);
     const focused = focusId === p.id;
     return h('details',{key:row.key,className:'lm-boardProject'+(focused ? ' lm-boardFocused' : ''),
       'data-project':p.id,'data-focused':focused ? 'true' : 'false',open:focused ? true : undefined,
@@ -6077,6 +6164,84 @@ function RoomTaskBoard(props) {
         h('h2',null,group.label+' '+group.rows.length),
         group.rows.length === 0 ? h('small',{className:'lm-laneEmpty'},'暂无任务') : null,
         ...group.rows.map(renderRow)))));
+}
+
+/**
+ * The board a member sees on a device that is NOT the project Leader. It is a
+ * read-only projection fetched from the authoritative Leader; the only writable
+ * control is a claim pinned to the generation and revision the reader is
+ * looking at. Acceptance, rejection and archive are deliberately absent — they
+ * stay with the local human on the Leader device.
+ */
+function RemoteProjectBoard({h,React,room,projects,skipped,error,refreshing,onRefresh,onClaim}) {
+  const [pending,setPending] = React.useState('');
+  const [failed,setFailed] = React.useState('');
+  const text = value => typeof value === 'string' ? value : '';
+  const list = value => Array.isArray(value) ? value : [];
+  const states = new Map([
+    ['pending','待确认'], ['claiming','待认领'], ['active','进行中'], ['waiting','等待前置验收'],
+    ['blocked','受阻'], ['review','待验收'], ['accepted','已验收'], ['archived','已归档'],
+  ]);
+  async function claim(project,item) {
+    if (pending) return;
+    setPending(project.id+':'+item.id);
+    setFailed('');
+    try { await onClaim(project,item); }
+    catch (err) { setFailed(err?.message || '认领失败，请刷新后重试。'); }
+    finally { setPending(''); }
+  }
+  const unreadable = list(skipped);
+  return h('section',{className:'lm-roomTaskBoard'},
+    h('header',null,h('h1',null,'任务看板'),
+      onRefresh ? h('button',{type:'button',className:'lm-btn',disabled:refreshing === true,
+        'aria-busy':refreshing === true ? 'true' : undefined,onClick:onRefresh},
+        refreshing === true ? '刷新中…' : '刷新') : null),
+    h('p',{className:'lm-taskBoardScope'},
+      (text(room?.name) || text(room?.id) || '本房间')+' · 进度来自项目负责人设备；这里只能查看和认领，验收由负责人完成。'),
+    error ? h('div',{role:'alert',className:'lm-error lm-note'},'看板读取失败：'+error) : null,
+    failed ? h('div',{role:'alert',className:'lm-boardReason'},failed) : null,
+    // A project the Leader could not answer for is named, never silently dropped.
+    unreadable.length ? h('div',{className:'lm-boardReason'},
+      '有 '+unreadable.length+' 个项目暂时读不到（'+[...new Set(unreadable.map(row => text(row?.code) || 'READ_FAILED'))].join('、')+'），请刷新后重试。') : null,
+    list(projects).length === 0 && !error && !refreshing
+      ? h('small',{className:'lm-laneEmpty'},'负责人设备上还没有项目') : null,
+    ...list(projects).map(project => {
+      const rows = list(project.items);
+      const count = rows.length || (Number.isSafeInteger(project.itemCount) ? project.itemCount : 0);
+      return h('details',{key:project.id,className:'lm-boardProject','data-project':project.id,open:true},
+        h('summary',null,
+          h('strong',null,text(project.title) || project.id),
+          h('small',null,[states.get(project.status) || text(project.status) || '状态未知',
+            count ? count+' 项分工' : '', project.brief === true ? '未展开' : ''].filter(Boolean).join(' · '))),
+        h('div',{className:'lm-boardBody'},
+          text(project.goal) ? h('p',null,project.goal) : null,
+          project.stall && text(project.stall.message) ? h('p',{className:'lm-boardReason'},'等待恢复：'+project.stall.message) : null,
+          text(project.reason) ? h('p',{className:'lm-boardReason'},project.reason) : null,
+          ...rows.map(item => h('div',{key:item.id,className:'lm-boardWork'},
+            h('strong',null,text(item.title) || item.id),
+            text(item.detail) ? h('p',null,item.detail) : null,
+            h('small',{title:text(item.workerKey)},
+              (text(item.workerName) || '未分配')+' · '+(states.get(item.status) || text(item.status) || '状态未知')),
+            Array.isArray(item.dependsOn) && item.dependsOn.length
+              ? h('small',{className:'lm-boardWaiting'},'前置分工：'+item.dependsOn.map(id => {
+                  const dep = rows.find(row => row.id === id);
+                  return (dep ? text(dep.title) : '#'+id)+'（'+(dep?.status === 'accepted' ? '已验收' : '待验收')+'）';
+                }).join('、')) : null,
+            text(item.summary) ? h('p',null,item.summary) : null,
+            text(item.reason) ? h('p',{className:'lm-boardReason'},item.reason) : null,
+            ...list(item.artifacts).map((a,i) => h('div',{key:i,className:'lm-boardArtifact'},
+              h('small',null,text(a.type) || '证据'),h('code',null,text(a.value)))),
+            item.canClaim === true && typeof onClaim === 'function'
+              ? h('div',{className:'lm-boardActions'},
+                  h('button',{type:'button',className:'lm-btn',
+                    'aria-label':'认领 · '+(text(item.title) || item.id),
+                    disabled:pending === project.id+':'+item.id,
+                    onClick:() => claim(project,item)},
+                    pending === project.id+':'+item.id ? '认领中…' : '认领'))
+              : null)),
+          text(project.summary) ? h('div',null,h('h3',null,'交付成果'),h('p',null,project.summary)) : null,
+          h('small',null,'项目版本 v'+(Number.isSafeInteger(project.revision) ? project.revision : '?'))));
+    }));
 }
     /* @ux-shell:task-board-component:end */
     /* @ux-shell:owner-plan-model:start */

@@ -61,6 +61,8 @@ export function roomTaskBoardView({rooms, projects, self, query='', status='all'
         ...scope, key:JSON.stringify([room.id,'project',project.id]), project, title:text(project.title) || project.id,
         status:lane, statusLabel:project.status === 'planning' ? '规划中' : statusLabel(lane,project.status),
         assigneeName:nameOf(project.leaderKey), owners, items, detail,
+        // Who may still be named as a承接人, with the display name the room uses.
+        candidateOptions:list(project.candidates).filter(text).map(key => ({key,name:nameOf(key)})),
       });
     }
   }

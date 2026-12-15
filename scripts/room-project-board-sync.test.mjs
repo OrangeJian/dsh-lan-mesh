@@ -50,6 +50,14 @@ async function fixture(t,{text='大家认领',extraRooms=[]}={}) {
     restart:async()=>{nodes.a.store=await openTeamStore({directory:join(root,'a')});node.team=nodes.a;}};
 }
 
+/** A member device: the same facade the panel calls, on a node that is not the Leader. */
+function memberNode(f,nodeId) {
+  const node=new MeshNode({config:{teamEnabled:true,teamPlanScheduling:true}});
+  Object.assign(node,{started:true,identity:{nodeId},team:f.nodes[nodeId],sayInRoom:async()=>({delivered:[]})});
+  node.roomsDoc.rooms[f.room.id]=f.room;
+  return node;
+}
+
 /** Drive a volunteer project to the point where items are open for claiming. */
 async function claiming(t,options) {
   const f=await fixture(t,options);
@@ -58,6 +66,32 @@ async function claiming(t,options) {
   assert.equal(f.project().status,'claiming');
   return f;
 }
+
+test('the board a member device renders carries the items it must be able to claim',async t=>{
+  const f=await claiming(t);
+  const member=memberNode(f,'b');
+  const board=await member.roomProjectBoard({room:'room-test',sessionId:'agent'});
+  assert.equal(board.projects.length,1);
+  const project=board.projects[0];
+  assert.equal(project.id,f.projectId);
+  // An index without items would render an empty board with nothing to claim.
+  assert.deepEqual(project.items.map(i=>[i.id,i.title,i.canClaim]),[['1','开发',true],['2','验证',true]]);
+  // The claim travels through the same facade and lands on the Leader ledger.
+  const claimed=await member.roomProjectClaim({room:'room-test',sessionId:'agent',projectId:project.id,
+    itemId:'1',generation:project.generation,revision:project.revision});
+  assert.equal(claimed.workerKey,'b/agent');
+  assert.equal(f.project().items.find(i=>i.id==='1').workerKey,'b/agent');
+});
+
+test('a remote board explains a waiting item by naming its prerequisite',async t=>{
+  const f=await fixture(t);
+  await f.report('c',JSON.stringify({items:[{title:'开发'},{title:'验证',dependsOn:['1']}]}));
+  await f.advance();
+  const board=await memberNode(f,'b').roomProjectBoard({room:'room-test',sessionId:'agent'});
+  const project=board.projects[0];
+  assert.deepEqual(project.items.map(i=>i.dependsOn),[[],['1']]);
+  assert.equal(project.items[1].canClaim,false,'an item behind an unaccepted prerequisite cannot be claimed');
+});
 
 test('a remote room member reads a room-scoped projection from the authoritative Leader',async t=>{
   const f=await claiming(t);
