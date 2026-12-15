@@ -2001,6 +2001,8 @@ export function apply(ctx, rawConfig) {
           })};
         case 'roomProjectAction':
           return {ok:true,value:await node.roomProjectAction(request)};
+        case 'roomProjectCandidates':
+          return {ok:true,value:await node.roomProjectCandidates({room:str('room')})};
         case 'roomProjectBoard':
           return {ok:true,value:await node.roomProjectBoard({room:str('room'),projectId:request.projectId,sessionId:'human'})};
         case 'roomProjectClaim':
