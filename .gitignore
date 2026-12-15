@@ -6,3 +6,4 @@ node_modules/
 .attachment-*/
 .blob-protocol-*/
 .room-blob-test-*/
+.task-trees/
