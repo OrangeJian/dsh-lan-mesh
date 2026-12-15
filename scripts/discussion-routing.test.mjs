@@ -11,7 +11,7 @@ import { randomUUID } from 'node:crypto';
 const topicA = '10000000-0000-4000-8000-000000000001';
 const topicB = '20000000-0000-4000-8000-000000000002';
 
-async function setup(t) {
+async function setup(t, { legacy = false } = {}) {
   const home = await mkdtemp(join(tmpdir(), 'mesh-discussion-'));
   const previous = process.env.DSH_HOME;
   process.env.DSH_HOME = home;
@@ -21,9 +21,13 @@ async function setup(t) {
   });
   function agent(id) {
     const queue = [], events = [];
+    // A legacy Host session exposes no readEvents at all: the node cannot see
+    // which turn the agent is answering.
+    const session = legacy
+      ? { id, get seq() { return events.length; } }
+      : { id, get seq() { return events.length; }, readEvents: async (a,b) => events.slice(a,b) };
     return {
-      id, queue,
-      session: { id, get seq() { return events.length; }, readEvents: async (a,b) => events.slice(a,b) },
+      id, queue, session,
       followup: message => queue.push(message),
       turn(...messages) {
         if (events.length) events.push({ type: 'turn/end' });
@@ -131,4 +135,59 @@ test('remote legacy replies cannot wake loops, remote human may continue a verif
   assert.equal(worker.queue.length,2);
   worker.turn(worker.queue[1]);
   await assert.rejects(node.assertNotDiscussionTurn(worker));
+});
+
+// ---------------------------------------------------------------------------
+// Older Hosts expose no session.readEvents. An ordinary room message must never
+// stay blocked forever because of one undetermined wake.
+// ---------------------------------------------------------------------------
+
+test('legacy host: ordinary messages pass when no topic wake is pending',async t=>{
+  const {node,main,say,peer} = await setup(t,{legacy:true});
+  await say(main.id,'普通消息');
+  assert.equal(node.messages.at(-1).text,'普通消息');
+  await node.assertNotDiscussionTurn(peer);
+});
+
+test('legacy host: a pending topic wake refuses explicitly and never broadcasts to the wrong topic',async t=>{
+  const {node,main,start,say,peer} = await setup(t,{legacy:true});
+  await start(topicA,'话题');
+  const before = node.messages.length, queued = peer.queue.length;
+  await assert.rejects(say(main.id,'普通消息'),error=>{
+    assert.equal(error.code,'DISCUSSION_CONTEXT_UNKNOWN');
+    assert.match(error.message,/旧宿主/);
+    return true;
+  });
+  await assert.rejects(node.assertNotDiscussionTurn(peer));
+  // Refused, not silently delivered to the room or to the topic.
+  assert.equal(node.messages.length,before);
+  assert.equal(peer.queue.length,queued);
+});
+
+test('legacy host: an explicit reply to a marked topic still works',async t=>{
+  const {node,main,start,say} = await setup(t,{legacy:true});
+  await start(topicA,'话题');
+  await say(main.id+'#discussion/'+topicA,'显式回复');
+  assert.deepEqual(projectMessage(node.messages.at(-1).text),{kind:'reply',id:topicA,text:'显式回复'});
+});
+
+test('legacy host: a pending wake stops blocking ordinary messages once it expires',async t=>{
+  const {node,main,start,say} = await setup(t,{legacy:true});
+  await start(topicA,'话题');
+  await assert.rejects(say(main.id,'被拦的普通消息'),{code:'DISCUSSION_CONTEXT_UNKNOWN'});
+  const base = Date.now();
+  t.mock.method(Date,'now',()=>base+31*60*1000);
+  await say(main.id,'恢复后的普通消息');
+  assert.equal(node.messages.at(-1).text,'恢复后的普通消息');
+  await node.assertNotDiscussionTurn({id:'worker',session:{id:'worker'}});
+});
+
+test('legacy host: a wake issued to another session never blocks this session',async t=>{
+  const {node,main,start} = await setup(t,{legacy:true});
+  await start(topicA,'话题');
+  // Only a session that actually received a marked wake may be held back.
+  const late = {id:'late',queue:[],session:{id:'late'},followup:message=>late.queue.push(message)};
+  joinRoom(node.roomsDoc,main.id,{nodeId:'node-a',sessionId:'late',name:'late'});
+  await node.sayInRoom({room:main.id,sessionId:'late',text:'未收到唤醒的会话'},undefined,late);
+  assert.equal(node.messages.at(-1).text,'未收到唤醒的会话');
 });
