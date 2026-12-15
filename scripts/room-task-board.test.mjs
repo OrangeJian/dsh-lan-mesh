@@ -39,13 +39,18 @@ test('read-only board exposes no dispatch approve merge accept or retry control 
  const interactive=all.filter(n=>['button','input','select'].includes(n.type));
  const rowButtons=interactive.filter(n=>n.type==='button'&&n.props.className?.includes('lm-taskBoardRow'));
  const otherButtons=interactive.filter(n=>n.type==='button'&&!n.props.className?.includes('lm-taskBoardRow'));
+ // Lane navigation only moves the view; it is not a decision control.
+ const jumpButtons=otherButtons.filter(n=>n.props.className?.includes('lm-laneJump'));
+ const controlButtons=otherButtons.filter(n=>!n.props.className?.includes('lm-laneJump'));
  assert.equal(rowButtons.length,authorityStatuses.length);
- assert.deepEqual(otherButtons.map(n=>n.children.join('')),['刷新']);
- // Five rows + refresh + search input + status filter + assignee filter = 9.
- assert.equal(interactive.length,authorityStatuses.length+4);
+ assert.deepEqual(controlButtons.map(n=>n.children.join('')),['刷新']);
+ assert.equal(jumpButtons.length,5);
+ assert.ok(jumpButtons.every(n=>n.props['aria-label'].startsWith('跳到泳道')));
+ // Five rows + refresh + search input + status filter + assignee filter + lane navigation.
+ assert.equal(interactive.length,authorityStatuses.length+4+jumpButtons.length);
  assert.deepEqual(interactive.filter(n=>n.type==='select').map(n=>n.props['aria-label']),['任务状态','任务负责人']);
  assert.equal(interactive.find(n=>n.type==='input').props['aria-label'],'搜索房间任务');
- for(const forbidden of ['派发','批准','合并','验收','接受','重试']) assert.ok(!interactive.some(n=>String(n.children).includes(forbidden)),'unexpected control text: '+forbidden);
+ for(const forbidden of ['派发','批准','合并','验收','接受','重试']) assert.ok(![...rowButtons,...controlButtons].some(n=>String(n.children).includes(forbidden)),'unexpected control text: '+forbidden);
  for(const row of rowButtons) row.props.onClick();
  assert.equal(opened.length,authorityStatuses.length);
  assert.ok(opened.every(id=>id==='room-authority'));

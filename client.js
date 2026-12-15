@@ -985,6 +985,10 @@ function useComposerField(React,record,name,initial,canWrite=()=>true) {
   .lm-roomPane.lm-topicOpen {padding-inline-end:0}
   .lm-discussionPane {width:100%}
 }
+/* A reply that landed while its topic was closed, and new posts the reader
+   has not scrolled to, are announced instead of moving the view. */
+.lm-topicUnread {justify-self:start;padding:1px 8px;border-radius:999px;font-size:12px;color:var(--dsw-alias-brand-primary,#315ecc);background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1)}
+.lm-topicMissed {align-self:center;position:sticky;bottom:4px}
     /* @ux-shell:message-styles:end */
 /* @ux-shell:inbox-styles:start */
 .lm-inboxWorkbench{display:flex;flex-direction:column;min-height:0;flex:1;padding:20px;overflow:hidden;color:var(--dsw-alias-label-primary)}
@@ -1146,6 +1150,26 @@ function useComposerField(React,record,name,initial,canWrite=()=>true) {
   .lm-roomTaskBoard .lm-taskBoardFilters input {min-width:0;flex-basis:100%}
   .lm-taskBoardGroup .lm-boardActions button {flex:1 1 auto;min-height:36px}
   .lm-taskBoardLanes .lm-taskBoardGroup {padding:8px}
+}
+
+/* Lane navigation and project location move the view only. */
+.lm-taskBoardJump {display:flex;flex-wrap:wrap;gap:6px}
+.lm-taskBoardJump .lm-laneJump {padding:4px 10px;font-size:12px;white-space:nowrap}
+.lm-taskBoardJump .lm-laneJump[aria-current=true] {border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
+.lm-taskBoardGroup[data-empty=true] {min-height:0;padding-block:8px;gap:4px;background:none;border-style:dashed}
+.lm-taskBoardGroup[data-empty=true] h2 {border-bottom:0;padding-bottom:0;color:var(--dsw-alias-label-secondary)}
+.lm-boardFocused {border-color:var(--dsw-alias-brand-primary);box-shadow:var(--lmr-shadow-card)}
+.lm-boardText {display:grid;gap:4px;min-width:0}
+.lm-boardClamp {display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.lm-boardMore {justify-self:start;padding:2px 8px;font-size:12px}
+.lm-boardWaiting {color:var(--dsw-alias-label-secondary);font-size:12px}
+.lm-taskBoardGroup:focus-visible {outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
+/* Below this width a sideways lane hides more than it shows, so the lanes
+   stack and the jump bar becomes the way to move between them. */
+@container lm-task-board (max-width:480px) {
+  .lm-taskBoardLanes {grid-auto-flow:row;grid-auto-columns:minmax(0,1fr);overflow-x:visible;scroll-snap-type:none}
+  .lm-taskBoardLanes .lm-taskBoardGroup {scroll-snap-align:none}
+  .lm-taskBoardJump {flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
 }
     /* @ux-shell:task-board-styles:end */
 /* @ux-shell:owner-plan-styles:start */
@@ -1322,6 +1346,7 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
 .lm-tasksWrap{border-bottom:1px solid var(--dsw-alias-border-l1);padding:8px 16px;max-height:42%;overflow:auto;flex:0 0 auto}
 .lm-sectionHead{display:flex;align-items:center;gap:8px;width:100%;padding:0;border:0;background:none;font:inherit;font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--dsw-alias-label-secondary);cursor:pointer}
 .lm-taskList{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.lm-taskFocusBar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-2);font-size:12px;color:var(--dsw-alias-label-secondary)}
 .lm-chat{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px;padding:14px 18px;overflow:auto}
 .lm-bubbleRow{display:flex;flex-direction:column;gap:4px;max-width:78%;align-self:flex-start;align-items:flex-start}
 .lm-bubbleRowMine{align-self:flex-end;align-items:flex-end}
@@ -2334,7 +2359,7 @@ function MessageBody(props) {
        const bubbleContents = [];
        if (body !== null) bubbleContents.push(body);
        if (props.onOpenTeam && (props.project || /^team-(assigned|result|review)-/.test(message.id ?? ''))) {
-         bubbleContents.push(h('button', { type:'button', className:'lm-btn', onClick:props.onOpenTeam }, '查看任务与验收'));
+         bubbleContents.push(h('button', { type:'button', className:'lm-btn', onClick:() => props.onOpenTeam(props.project?.id) }, '查看任务与验收'));
        }
        if (attachment !== null) bubbleContents.push(attachment);
        // Two attachments can share identical bytes (same blobId) but different
@@ -3538,14 +3563,19 @@ function RoomTabs(props) {
 }
     /* @ux-shell:room-tabs:end */
 
-    function DiscussionPane({roomId,topic,rows,call,onRefresh,onClose,readOnly}) {
-      const [draft,setDraft]=React.useState('');
+    function DiscussionPane({roomId,topic,rows,call,onRefresh,onClose,readOnly,draft,onDraft}) {
       const [busy,setBusy]=React.useState(false);
       const [error,setError]=React.useState('');
+      const [missed,setMissed]=React.useState(0);
       const sending=React.useRef(false);
+      const composing=React.useRef(false);
       const closeButton=React.useRef(null);
+      const posts=React.useRef(null);
+      const atBottom=React.useRef(true);
+      const seen=React.useRef(rows.length);
       const root=rows.find(row=>projectMessage(row.message.text).kind==='discussion');
       const title=(root && projectMessage(root.message.text).text.split('\n')[0]) || '话题讨论';
+      const toBottom=()=>{const node=posts.current;if(node)node.scrollTop=node.scrollHeight;atBottom.current=true;setMissed(0);};
       React.useEffect(()=>{
         const button=closeButton.current;
         if (!button) return;
@@ -3553,6 +3583,16 @@ function RoomTabs(props) {
         button.focus();
         return ()=>{ if (opener?.isConnected) opener.focus(); };
       },[]);
+      // A reply that arrives while the reader is scrolled up never moves the
+      // view; it is announced and one click away.
+      React.useEffect(()=>{
+        const node=posts.current;
+        const arrived=rows.length-seen.current;
+        seen.current=rows.length;
+        if(arrived<=0||!node)return;
+        if(atBottom.current)node.scrollTop=node.scrollHeight;
+        else setMissed(count=>count+arrived);
+      },[rows.length]);
       async function reply() {
         if (readOnly || sending.current || !draft.trim()) return;
         sending.current=true;
@@ -3560,24 +3600,34 @@ function RoomTabs(props) {
         setBusy(true);
         try {
           const value = await call('roomSay',{room:roomId+'#discussion/'+topic,text:draft.trim()});
-          setDraft('');
+          onDraft('');
           const failed = value?.delivered?.find(row=>row.ok===false);
           setError(failed ? failed.error || COPY.deliverFailed : '');
           await onRefresh();
         } catch(e) { setError(errorText(e)); } finally {sending.current=false; setBusy(false);}
       }
       return h('aside',{className:'lm-discussionPane','aria-label':title,onKeyDown:e=>{
-        if (e.key==='Escape' && !e.nativeEvent?.isComposing) { e.stopPropagation(); onClose(); }
+        if (composing.current===true || e.nativeEvent?.isComposing || e.nativeEvent?.keyCode===229 || e.keyCode===229) return;
+        if (e.key==='Escape') { e.stopPropagation(); onClose(); }
       }},
         h('header',null,h('div',{className:'lm-topicHeading'},h('small',null,'话题讨论 · '+rows.length+' 条发言'),h('strong',{title},title)),h('button',{ref:closeButton,className:'lm-btn',onClick:onClose,'aria-label':'关闭话题'},'关闭')),
-        h('div',{className:'lm-topicPosts'},...rows.map(({message,deviceLabel})=>
+        h('div',{className:'lm-topicPosts',ref:posts,role:'log','aria-live':'polite',onScroll:e=>{
+          const node=e.currentTarget;
+          atBottom.current=(node.scrollHeight-node.scrollTop-node.clientHeight)<24;
+        }},...rows.map(({message,deviceLabel})=>
           h('article',{key:JSON.stringify([message.from?.nodeId,message.id])},
             h('strong',null,message.from?.title||message.from?.name||deviceLabel),
             h('p',null,projectMessage(message.text).text),
             ...(message.attachments??[]).map(ref=>h(AttachmentCard,{key:ref.blobId,refData:ref,roomId}))))),
+        missed>0?h('button',{type:'button',className:'lm-btn lm-topicMissed',onClick:toBottom},missed+' 条新发言 ↓'):null,
         error?h('p',{role:'alert'},error):null,
-        !readOnly?h('footer',null,h('textarea',{value:draft,readOnly:busy,'aria-label':'回复话题','aria-keyshortcuts':'Control+Enter Meta+Enter',placeholder:'回复这个话题…',onChange:e=>setDraft(e.target.value),onKeyDown:e=>{
-            if (e.key==='Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent?.isComposing && e.nativeEvent?.keyCode!==229) {
+        !readOnly?h('footer',null,h('textarea',{value:draft,readOnly:busy,'aria-label':'回复话题','aria-keyshortcuts':'Control+Enter Meta+Enter',placeholder:'回复这个话题…',
+          onCompositionStart:()=>{composing.current=true;},onCompositionEnd:()=>{composing.current=false;},
+          onChange:e=>onDraft(e.target.value),onKeyDown:e=>{
+            // The IME owns Enter while a candidate is open; sending then would
+            // ship half a word.
+            if (composing.current===true || e.nativeEvent?.isComposing || e.nativeEvent?.keyCode===229 || e.keyCode===229) return;
+            if (e.key==='Enter' && (e.ctrlKey || e.metaKey)) {
               e.preventDefault();
               void reply();
             }
@@ -3606,6 +3656,8 @@ function RoomTabs(props) {
       const [documentPicking,setDocumentPicking]=React.useState(false);
       const documentPicker=React.useRef({alive:true,pending:false,sequence:0});
       const composerSnapshot=React.useRef({});
+      /** True while an IME is composing; Enter belongs to the candidate list. */
+      const composerComposing=React.useRef(false);
       React.useEffect(()=>{documentPicker.current.alive=true;return()=>{documentPicker.current.alive=false;documentPicker.current.pending=false;documentPicker.current.sequence++;};},[roomId]);
       const [history,setHistory]=React.useState({messages:[],cursor:null,status:'idle',error:''});
       const historyFlight=React.useRef(false);
@@ -3646,6 +3698,13 @@ function RoomTabs(props) {
       const [waitForPlan,setWaitForPlan]=draftField('waitForPlan',false);
       const [volunteer,setVolunteer]=draftField('volunteer',false);
       const [openTopic,setOpenTopic]=React.useState(null);
+      /** Drafts and read positions belong to the topic, not to the open pane. */
+      const [topicDrafts,setTopicDrafts]=React.useState({});
+      const [topicUnread,setTopicUnread]=React.useState({});
+      const seenTopics=React.useRef(new Map());
+      /** A project located from the conversation; the board only moves the view. */
+      const [focusProjectId,setFocusProjectId]=React.useState('');
+      React.useEffect(()=>{setOpenTopic(null);setTopicDrafts({});setTopicUnread({});seenTopics.current=new Map();setFocusProjectId('');},[roomId]);
       /** Local originals and uploaded references stay in this room draft until acceptance. */
       const [attachmentRows, setAttachmentRows] = React.useState(()=>[...(draftRecord.attachments?.rows??[])]);
       const attachmentDraft = React.useRef(null);
@@ -3782,6 +3841,24 @@ function RoomTabs(props) {
         return true;
       });
       const selectedTopic=openTopic?.roomId===roomId && topics.has(openTopic.id)?openTopic.id:null;
+      const topicKey=JSON.stringify([...topics].map(([id,rows])=>[id,rows.length]));
+      // A reply that lands while its topic is closed belongs to that topic and
+      // is announced on its card; opening the topic marks it read.
+      React.useEffect(()=>{
+        const next={};
+        for(const [id,rows] of topics){
+          if(id===selectedTopic||!seenTopics.current.has(id)){seenTopics.current.set(id,rows.length);continue;}
+          const seenCount=seenTopics.current.get(id);
+          if(rows.length>seenCount)next[id]=rows.length-seenCount;
+        }
+        setTopicUnread(next);
+      },[topicKey,selectedTopic]);
+      const openTopicId=id=>{
+        if(!id){setOpenTopic(null);return;}
+        seenTopics.current.set(id,topics.get(id)?.length??0);
+        setTopicUnread(current=>{const next={...current};delete next[id];return next;});
+        setOpenTopic({roomId,id});
+      };
       const messages = mainRows.map(row=>row.message);
 
       // Following belongs to this chat viewport, never the document or Inbox count.
@@ -4321,8 +4398,15 @@ function RoomTabs(props) {
             ? h(
                 'div',
                 { className: 'lm-taskList' },
+                focusProjectId
+                  ? h('div',{className:'lm-taskFocusBar'},
+                      h('span',null,'已从会话定位到项目'),
+                      h('button',{type:'button',className:'lm-btn lm-btnSmall lm-taskFocusBack',onClick:()=>setPanelTab('chat')},'返回会话'))
+                  : null,
                 h(RoomTaskBoard, { key: roomId, h, React, modelOf: roomTaskBoardView, self,
                   projects:detail.projects,canArchiveRoom:isLeader && !roomArchived,
+                  focusProjectId,onFocusProject:setFocusProjectId,
+                  error:detail.status==='error'?detail.error:'',refreshing:detail.status==='loading',
                   onAction:async(action,p,extra)=>{
                     if(p.roomId!==roomId || !draftLifetime.current.alive) throw Error('请重新打开项目');
                     if(p.kind==='team' && ['accept','reject'].includes(action)){
@@ -4395,7 +4479,8 @@ function RoomTabs(props) {
         'div',
         { className: 'lm-roomPane'+(selectedTopic && panelTab==='chat'?' lm-topicOpen':'') },
         selectedTopic && panelTab==='chat'?h(DiscussionPane,{key:roomId+selectedTopic,roomId,topic:selectedTopic,rows:topics.get(selectedTopic),
-          call,onRefresh:load,onClose:()=>setOpenTopic(null),readOnly:roomArchived||viewer.isMember!==true}):null,
+          call,onRefresh:load,onClose:()=>openTopicId(null),readOnly:roomArchived||viewer.isMember!==true,
+          draft:topicDrafts[selectedTopic]??'',onDraft:value=>setTopicDrafts(current=>({...current,[selectedTopic]:value}))}):null,
 
         h(
           'div',
@@ -4521,8 +4606,10 @@ function RoomTabs(props) {
                 if (topics.has(topic.id)) {
                   const posts=topics.get(topic.id);
                   const root=posts.find(row=>projectMessage(row.message.text).kind==='discussion');
-                  return h('button',{type:'button',key:topic.id,className:'lm-discussionCard','aria-expanded':selectedTopic===topic.id,onClick:()=>setOpenTopic({roomId,id:topic.id})},
-                    h('small',null,'讨论话题'),h('strong',null,root?projectMessage(root.message.text).text:'查看话题'),h('span',null,posts.length+' 条发言 ›'));
+                  return h('button',{type:'button',key:topic.id,className:'lm-discussionCard','aria-expanded':selectedTopic===topic.id,
+                    onClick:()=>openTopicId(selectedTopic===topic.id?null:topic.id)},
+                    h('small',null,'讨论话题'),h('strong',null,root?projectMessage(root.message.text).text:'查看话题'),h('span',null,posts.length+' 条发言 ›'),
+                    topicUnread[topic.id]?h('span',{className:'lm-topicUnread'},topicUnread[topic.id]+' 条新回复'):null);
                 }
                 const project=topic.kind==='task' && detail.projects?.find(p=>p.id===topic.id && message.id===topic.id);
                 if (topic.kind==='task') message={...message,text:'任务 · '+(project?({planning:'拆分中',pending:'待确认',active:'进行中',claiming:'待认领',review:'待验收',blocked:'受阻',accepted:'已验收',archived:'已归档'}[project.status]+' · '):'')+topic.text};
@@ -4544,7 +4631,7 @@ function RoomTabs(props) {
                   fromSession === HUMAN_SESSION_ID ? 'human' : fromSession === '' ? 'system' : 'agent';
                 return h(ChatBubble, {
                   project,
-                  onOpenTeam: isLeader && sessionId === HUMAN_SESSION_ID ? () => setPanelTab('tasks') : undefined,
+                  onOpenTeam: isLeader && sessionId === HUMAN_SESSION_ID ? projectId => { setPanelTab('tasks'); setFocusProjectId(projectId ?? ''); } : undefined,
                   key: typeof message.id==='string'?JSON.stringify([message.from?.nodeId??'',message.id]):`${messageStamp(message)}-${senderOf(message)}`,
                   message,
                   roomId,
@@ -4698,6 +4785,8 @@ function RoomTabs(props) {
               disabled: busy==='say',
               value: draft,
               placeholder: COPY.sayHint,
+              onCompositionStart: () => { composerComposing.current = true; },
+              onCompositionEnd: () => { composerComposing.current = false; },
               onChange: (event) => {
                 composerSnapshot.current={...composerSnapshot.current,draft:event.target.value,caret:event.target.selectionStart??event.target.value.length};
                 setDraft(event.target.value);
@@ -4763,7 +4852,11 @@ function RoomTabs(props) {
                 }
                 // Enter sends, Shift+Enter breaks the line: a chat box that needs
                 // a button click to send is the wrong shape for this panel.
-                if (event.key === 'Enter' && event.shiftKey === false && event.isComposing !== true) {
+                // A Chinese IME owns Enter while a candidate is open, so the
+                // composition has to finish before a send can happen.
+                if (composerComposing.current === true || event.isComposing === true || event.nativeEvent?.isComposing === true
+                  || event.keyCode === 229 || event.nativeEvent?.keyCode === 229) return;
+                if (event.key === 'Enter' && event.shiftKey === false) {
                   event.preventDefault();
                   doSay();
                 }
@@ -5730,16 +5823,59 @@ function roomTaskBoardView({rooms, projects, self, query='', status='all', assig
 }
     /* @ux-shell:task-board-model:end */
     /* @ux-shell:task-board-component:start */
+/** Scroll one lane into view inside the board; false when it is not rendered.
+ * Purely a view move: it never changes which lane a card belongs to. */
+function revealLane(root, laneId) {
+  const node = root?.querySelector?.('.lm-taskBoardLanes [data-lane="' + laneId + '"]');
+  if (!node) return false;
+  node.scrollIntoView?.({ block:'nearest', inline:'start' });
+  node.focus?.({ preventScroll:true });
+  return true;
+}
+
+/** Scroll one project card into view; false when it is not rendered. */
+function revealProject(root, projectId) {
+  const node = root?.querySelector?.('.lm-roomTaskBoard [data-project="' + projectId + '"]');
+  if (!node) return false;
+  node.scrollIntoView?.({ block:'nearest', inline:'start' });
+  node.focus?.({ preventScroll:true });
+  return true;
+}
+
+/** What the reader is waiting for, in the words the ledger already uses.
+ * It describes the server state; it never predicts the next one. */
+function waitingNote(status) {
+  if (status === 'planning') return 'Agent 正在拆分任务，方案出来后在这里等你确认。';
+  if (status === 'queued') return '已排队，等待执行。';
+  if (status === 'running' || status === 'active') return '执行中，等待 Agent 回报成果。';
+  return '';
+}
+
 /** Decisions apply to exactly the displayed project snapshot. The parent
  * refreshes from the room after an action. Never advance a lane locally. */
-function RoomBoardCardContent({h,React,row,onAction}) {
+function RoomBoardCardContent({h,React,row,onAction,onRefresh}) {
   const {project,items} = row;
   const [choice,setChoice] = React.useState(null);
   const [draft,setDraft] = React.useState('');
   const [pending,setPending] = React.useState(false);
   const [error,setError] = React.useState('');
+  const [expanded,setExpanded] = React.useState({});
   const lock = React.useRef(false);
+  const composing = React.useRef(false);
   const text = value => typeof value === 'string' ? value : '';
+  // Long text stays readable in a narrow lane: clamped by default, expanded on
+  // demand. The full text is always in the DOM, so nothing is ever lost.
+  function longText(key,value,className) {
+    const body = text(value);
+    if (!body) return null;
+    const long = body.length > 160 || body.split('\n').length > 4;
+    const open = expanded[key] === true;
+    return h('div',{key,className:'lm-boardText'},
+      h('p',{className:[className,long && !open ? 'lm-boardClamp' : ''].filter(Boolean).join(' ')},body),
+      long ? h('button',{type:'button',className:'lm-btn lm-boardMore','aria-expanded':open,
+        onClick:() => setExpanded(current => ({...current,[key]:!open}))},open ? '收起' : '展开全部') : null);
+  }
+
   const labels = {
     approve:['批准方案','确认批准'], accept:['验收通过','确认验收'], reject:['退回修改','确认退回','退回原因'],
     claim:['认领','确认认领'], report:['提交成果','确认提交','成果说明'], rework:['重新派发','确认派发'],
@@ -5780,11 +5916,23 @@ function RoomBoardCardContent({h,React,row,onAction}) {
     }
     if (choice.itemId !== item?.id || !available.includes(choice.action)) return null;
     const [label,confirm,field] = labels[choice.action];
-    return h('div',{className:'lm-boardConfirm','aria-busy':pending},
+    return h('div',{className:'lm-boardConfirm','aria-busy':pending,onKeyDown:e => {
+      // A Chinese IME owns Enter and Escape while a candidate is open; the
+      // confirmation must wait for the composition to finish.
+      if (composing.current === true || e.nativeEvent?.isComposing === true || e.nativeEvent?.keyCode === 229 || e.keyCode === 229) return;
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!pending) choose(null); return; }
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); void submit(); }
+    }},
       h('strong',null,label+' · '+title),
       field ? h('label',null,field+'（必填）',h('textarea',{rows:3,required:true,autoFocus:true,disabled:pending,value:draft,
+        'aria-keyshortcuts':'Control+Enter Meta+Enter',
+        onCompositionStart:() => { composing.current = true; },
+        onCompositionEnd:() => { composing.current = false; },
         onChange:e => setDraft(e.target.value)})) : null,
-      error ? h('div',{role:'alert',className:'lm-boardReason'},error) : null,
+      error ? h('div',{role:'alert',className:'lm-boardReason'},error,
+        // Nothing is advanced locally, so a failed decision is re-read from
+        // the room instead of guessed at.
+        onRefresh ? h('button',{type:'button',className:'lm-btn',disabled:pending,onClick:onRefresh},'刷新状态') : null) : null,
       h('div',{className:'lm-boardActions'},
         h('button',{type:'button',className:'lm-btn',autoFocus:!field,disabled:pending || (!!field && !draft.trim()),onClick:submit},
           pending ? '提交中…' : confirm),
@@ -5812,20 +5960,25 @@ function RoomBoardCardContent({h,React,row,onAction}) {
     ['review','待验收'], ['done','已提交'], ['succeeded','执行成功'], ['accepted','已验收'], ['archived','已归档'],
   ]);
   const history = Array.isArray(project.history) ? project.history.filter(entry => text(entry?.summary) || text(entry?.reason)) : [];
+  // Only the planning step is a project-wide wait; per-item waits belong to the
+  // item that is actually queued or running.
+  const projectWaiting = project.status === 'planning' ? waitingNote('planning') : '';
   return h('div',{className:'lm-boardBody'},
-    text(project.goal) ? h('p',null,project.goal) : null,
+    longText('goal',project.goal),
+    projectWaiting ? h('p',{className:'lm-boardWaiting'},projectWaiting) : null,
     text(project.reason) ? h('p',{className:'lm-boardReason'},project.reason) : null,
     items.length ? h('h3',null,'任务分工') : null,
     ...items.map(item => h('div',{key:item.id,className:'lm-boardWork'},
       h('strong',null,text(item.title) || item.id),
-      text(item.detail) ? h('p',null,item.detail) : null,
+      longText('detail-'+item.id,item.detail),
       h('small',{title:text(item.workerKey)},(item.workerName || '未分配')+' · '+(states.get(item.status) || text(item.status) || '状态未知')),
-      text(item.summary) ? h('p',null,item.summary) : null,
+      longText('summary-'+item.id,item.summary),
       text(item.reason) ? h('p',{className:'lm-boardReason'},item.reason) : null,
       ...item.artifacts.map((a,i) => h('div',{key:i,className:'lm-boardArtifact'},
         h('small',null,text(a.type) || '证据'),h('code',null,a.value))),
+      !text(item.summary) && waitingNote(item.status) ? h('small',{className:'lm-boardWaiting'},waitingNote(item.status)) : null,
       itemActions(item))),
-    text(project.summary) ? h('div',null,h('h3',null,'交付成果'),h('p',null,project.summary)) : null,
+    text(project.summary) ? h('div',null,h('h3',null,'交付成果'),longText('final',project.summary)) : null,
     ...(Array.isArray(project.artifacts)?project.artifacts:[]).map((a,i)=>h('div',{key:'final-'+i,className:'lm-boardArtifact'},h('small',null,text(a.type)),h('code',null,text(a.value)))),
     management.length && Number.isSafeInteger(project.revision) ? h('small',null,'当前版本 v'+project.revision) : null,
     management.length && text(project.executionId) ? h('small',null,'执行记录 '+project.executionId) : null,
@@ -5844,6 +5997,8 @@ function RoomTaskBoard(props) {
   const [query,setQuery] = React.useState('');
   const [status,setStatus] = React.useState('all');
   const [assignee,setAssignee] = React.useState('all');
+  const [locate,setLocate] = React.useState('');
+  const [lane,setLane] = React.useState('');
   const model = props.modelOf({rooms:room ? [room] : props.rooms,projects:room ? props.projects : undefined,self:props.self,query,status,assignee});
   const labels = {all:'全部状态',...model.labels};
   const defaultLanes = room ? ['pending','claiming','doing','blocked','review','done','archived'] : ['open','doing','blocked','done'];
@@ -5853,6 +6008,14 @@ function RoomTaskBoard(props) {
   const onAction = room && room.lifecycle?.status !== 'archived' && typeof props.onAction === 'function' ? props.onAction : undefined;
   const scope = room ? [room.name || room.id, ...Object.keys(model.labels).filter(id => model.counts[id] > 0)
     .map(id => labels[id]+' '+model.counts[id])].join(' · ') : '跨房间任务汇总 · 当前返回的 Room 任务；进入房间查看和核对，不代表 Team 执行或成果验收。';
+  // Locating a project only moves the view: it opens the card the server
+  // already sent and never changes a lane, a permission or a decision.
+  const projectRows = model.rows.filter(row => row.project);
+  const focusId = locate === '' ? (props.focusProjectId ?? '') : (locate === 'all' ? '' : locate);
+  React.useEffect?.(() => {
+    if (!focusId) return;
+    try { revealProject(globalThis.document, focusId); } catch { /* view-only */ }
+  },[focusId]);
 
   function renderRow(row) {
     const p = row.project;
@@ -5866,24 +6029,30 @@ function RoomTaskBoard(props) {
         row.detail ? h('div',{className:'lm-taskBoardPreview'},row.detail) : null);
       if (!onAction || props.canArchiveRoom !== true || row.status !== 'done') return card;
       return h('div',{key:row.key,className:'lm-boardLegacy'},card,
-        h(RoomBoardCardContent,{key:row.key,h,React,row,onAction}));
+        h(RoomBoardCardContent,{key:row.key,h,React,row,onAction,onRefresh:props.onRefresh}));
     }
     // Keep the native card expanded across refreshes. Reset any decision UI
     // if the project, fixed result or permission scope has changed.
     const snapshot = JSON.stringify([row.key,p.revision,p.status,p.executionId,p.resultHash,
       !!onAction,p.canManage,p.canArchive,p.canRework,p.canClaim,row.items.map(i => [i.id,i.status,i.workerKey,i.canReport])]);
-    return h('details',{key:row.key,className:'lm-boardProject'},
+    const focused = focusId === p.id;
+    return h('details',{key:row.key,className:'lm-boardProject'+(focused ? ' lm-boardFocused' : ''),
+      'data-project':p.id,'data-focused':focused ? 'true' : 'false',open:focused ? true : undefined,
+      // A reader who folds the located card has left the focus, so the next
+      // poll must not fold it back open.
+      onToggle:event => { if (focused && event.currentTarget?.open === false) setLocate('all'); }},
       h('summary',null,
         h('strong',null,row.title),
         h('small',{title:p.leaderKey},[row.assigneeName,row.statusLabel,row.items.length ? row.items.length+' 项分工' : ''].filter(Boolean).join(' · ')),
         typeof p.summary === 'string' && p.summary ? h('span',{className:'lm-taskBoardPreview'},p.summary) : null),
-      h(RoomBoardCardContent,{key:snapshot,h,React,row,onAction}));
+      h(RoomBoardCardContent,{key:snapshot,h,React,row,onAction,onRefresh:props.onRefresh}));
   }
 
   return h('section',{className:'lm-roomTaskBoard'},
     h('header',null,h('h1',null,'任务看板'),props.onRefresh ? h('button',{
       type:'button',className:'lm-btn',disabled:props.refreshing === true,'aria-busy':props.refreshing === true ? 'true' : undefined,
       onClick:props.onRefresh},props.refreshing === true ? '刷新中…' : '刷新') : null),
+    props.error ? h('div',{role:'alert',className:'lm-error lm-note'},'看板刷新失败：'+props.error) : null,
     h('p',{className:'lm-taskBoardScope'},scope),
     h('div',{className:'lm-taskBoardFilters'},
       h('input',{type:'search',value:query,'aria-label':'搜索房间任务',placeholder:'搜索任务、成果或负责人',onChange:e => setQuery(e.target.value)}),
@@ -5891,9 +6060,20 @@ function RoomTaskBoard(props) {
         ...Object.keys(labels).filter(id => id === 'all' || model.counts[id] > 0).map(id =>
           h('option',{key:id,value:id},labels[id]+' '+model.counts[id]))),
       h('select',{value:model.activeAssignee,'aria-label':'任务负责人',onChange:e => setAssignee(e.target.value)},
-        h('option',{value:'all'},'全部负责人'),...model.assignees.map(a => h('option',{key:a.key,value:a.key},a.label)))),
+        h('option',{value:'all'},'全部负责人'),...model.assignees.map(a => h('option',{key:a.key,value:a.key},a.label))),
+      projectRows.length ? h('select',{className:'lm-taskBoardLocate',value:focusId === '' ? 'all' : focusId,'aria-label':'定位项目',
+        onChange:event => { const next = event.target.value; setLocate(next); if (next !== 'all') props.onFocusProject?.(next); }},
+        h('option',{value:'all'},'全部项目 '+projectRows.length),
+        ...projectRows.map(row => h('option',{key:row.key,value:row.project.id},row.title+' · '+row.statusLabel))) : null),
+    lanes.length > 1 ? h('nav',{className:'lm-taskBoardJump','aria-label':'泳道导航'},
+      ...lanes.map(group => h('button',{key:group.id,type:'button',className:'lm-btn lm-laneJump','data-lane':group.id,
+        'aria-current':lane === group.id ? 'true' : undefined,
+        'aria-label':'跳到泳道 '+group.label+' '+group.rows.length,
+        onClick:event => { setLane(group.id); revealLane(event?.currentTarget?.ownerDocument,group.id); }},
+        group.label+' '+group.rows.length))) : null,
     h('div',{className:'lm-taskBoardLanes',role:'region','aria-label':'任务状态泳道',tabIndex:0},
-      ...lanes.map(group => h('section',{key:group.id,className:'lm-taskBoardGroup','data-lane':group.id},
+      ...lanes.map(group => h('section',{key:group.id,className:'lm-taskBoardGroup','data-lane':group.id,
+        'data-empty':group.rows.length === 0 ? 'true' : 'false',tabIndex:-1},
         h('h2',null,group.label+' '+group.rows.length),
         group.rows.length === 0 ? h('small',{className:'lm-laneEmpty'},'暂无任务') : null,
         ...group.rows.map(renderRow)))));

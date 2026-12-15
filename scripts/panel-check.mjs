@@ -1904,6 +1904,66 @@ checks.push(['discussion send shortcut submits once and clears the draft',discus
 lastNodes.find(n=>hasClass(n,'lm-discussionPane')).props.onKeyDown({key:'Escape',stopPropagation(){}});
 await settleIn(TopicRoom);
 checks.push(['Escape returns to the collapsed discussion card',count('lm-discussionPane')===0 && topicCard().props['aria-expanded']===false]);
+// --- IME, topic switching, late replies and project focus -------------------
+const imeSends=[];
+const imeCall=async method=>method==='roomDetail'?{room:{id:'room-ime',members:[human],tasks:[]},viewer:{isMember:true},messages:[]}:method==='roomSay'?imeSends.push(method):{};
+const ImeRoom=()=>h(window.__roomPane,{room:{id:'room-ime'},sessionId:'human',self:answers.snapshot.self,call:imeCall});
+window.__dropComposerDraft?.({nodeId:'node-a',sessionId:'human',roomId:'room-ime'});
+await switchTo(ImeRoom);
+const imeComposer=()=>lastNodes.find(n=>hasClass(n,'lm-composerInput'));
+imeComposer().props.onChange({target:{value:'中文输入',selectionStart:4}});await settleIn(ImeRoom);
+imeComposer().props.onCompositionStart?.();
+imeComposer().props.onKeyDown({key:'Enter',shiftKey:false,isComposing:true,nativeEvent:{isComposing:true},preventDefault(){}});
+imeComposer().props.onKeyDown({key:'Enter',shiftKey:false,nativeEvent:{keyCode:229},preventDefault(){}});
+await settleIn(ImeRoom);
+checks.push(['IME composition never sends the room message',imeSends.length===0&&imeComposer().props.value==='中文输入']);
+imeComposer().props.onCompositionEnd?.();
+imeComposer().props.onKeyDown({key:'Enter',shiftKey:false,isComposing:false,preventDefault(){}});
+await settleIn(ImeRoom);
+checks.push(['Enter after composition sends exactly once',imeSends.length===1]);
+
+// A second topic proves the draft and the scroll position belong to the topic.
+const secondTopicId='13579000-0000-4000-8000-000000000002';
+topicMessages.push({kind:'room-message',id:'post-second',room:'room-topic',from:{nodeId:'node-a',sessionId:'human',title:'Owner'},
+  text:'[LAN discussion '+secondTopicId+']\n第二个话题'});
+await switchTo(TopicRoom);
+checks.push(['both topics collapse into one card each',count('lm-discussionCard')===2]);
+const topicCards=()=>lastNodes.filter(n=>hasClass(n,'lm-discussionCard'));
+await clickOn(TopicRoom,'lm-discussionCard',0);
+replyField().props.onChange({target:{value:'给第一个话题的回复'}});await settleIn(TopicRoom);
+await clickOn(TopicRoom,'lm-discussionCard',1);
+checks.push(['switching topics opens the other one and keeps the first draft',lastNodes.find(n=>hasClass(n,'lm-discussionPane')).props['aria-label']==='第二个话题'&&replyField().props.value==='']);
+await clickOn(TopicRoom,'lm-discussionCard',0);
+checks.push(['returning to a topic restores its own draft',replyField().props.value==='给第一个话题的回复']);
+await clickOn(TopicRoom,'lm-discussionCard',0);
+checks.push(['clicking the open topic card folds it again',count('lm-discussionPane')===0&&topicCards()[0].props['aria-expanded']===false]);
+
+// A reply that lands after the reader left the topic is announced on its card.
+topicMessages.push({kind:'room-message',id:'post-late',room:'room-topic',from:{nodeId:'node-a',sessionId:'agent',title:'研究员'},
+  text:'[LAN reply '+discussionId+']\n迟到回复'});
+await clickOn(TopicRoom,'lm-roomTab-tasks');
+const boardRefresh=lastNodes.find(n=>n.type==='button'&&String(n.children).includes('刷新'));
+boardRefresh.props.onClick({preventDefault(){},stopPropagation(){}});await settleIn(TopicRoom);
+await clickOn(TopicRoom,'lm-roomTab-chat');
+checks.push(['a reply arriving after the topic was left is announced on its card',count('lm-discussionCard')===2&&lastNodes.some(n=>hasClass(n,'lm-topicUnread')&&String(n.children).includes('1 条新回复'))]);
+await clickOn(TopicRoom,'lm-discussionCard',0);
+checks.push(['opening the topic clears its late-reply badge',!lastNodes.some(n=>hasClass(n,'lm-topicUnread'))&&count('lm-discussionPane')===1]);
+
+// A project opened from the conversation is located on the board and can return.
+const focusProjectId='13579000-0000-4000-8000-000000000003';
+const focusMessages=[{kind:'room-message',id:focusProjectId,room:'room-focus',from:{nodeId:'node-a',sessionId:'human',title:'Owner'},
+  text:'[LAN task '+focusProjectId+']\n整理发布清单'}];
+const focusProject={id:focusProjectId,roomId:'room-focus',title:'发布清单',status:'review',revision:1,leaderKey:'node-a/human',canManage:true,items:[]};
+const FocusRoom=()=>h(window.__roomPane,{room:{id:'room-focus'},sessionId:'human',self:answers.snapshot.self,
+  call:async method=>method==='roomDetail'?{room:{id:'room-focus',members:[human],tasks:[]},viewer:{isMember:true,isLeader:true},messages:focusMessages,projects:[focusProject]}:{}});
+await switchTo(FocusRoom);
+lastNodes.find(n=>n.type==='button'&&String(n.children).includes('查看任务与验收')).props.onClick({preventDefault(){},stopPropagation(){}});
+await settleIn(FocusRoom);
+checks.push(['opening a project from the conversation locates it on the board',lastNodes.some(n=>n.props['data-focused']==='true'&&n.props['data-project']===focusProjectId)&&count('lm-taskFocusBar')===1]);
+lastNodes.find(n=>hasClass(n,'lm-taskFocusBack')).props.onClick({preventDefault(){},stopPropagation(){}});
+await settleIn(FocusRoom);
+checks.push(['the board offers a way back to the conversation',count('lm-taskFocusBar')===0&&count('lm-chatView')===1]);
+
 let failed = 0;
 for (const [label, ok] of checks) {
   if (!ok) failed += 1;
