@@ -1378,6 +1378,7 @@ export function apply(ctx, rawConfig) {
             await node.start();
             const sessionId = callerId(exec);
             node.focusAgentId = sessionId;
+            await node.assertNotDiscussionTurn(exec.agent);
             if (args.action === 'assign') {
               const result = await node.assignTask({
                 room: String(args.room ?? ''),
@@ -1417,7 +1418,7 @@ export function apply(ctx, rawConfig) {
             additionalProperties: false,
             required: ['room', 'text'],
             properties: {
-              room: { type: 'string', description: '房间名或房间 id。' },
+              room: { type: 'string', description: '房间名或房间 id。讨论回复沿用提示中的 房间id#discussion/话题id，发言留在话题内。' },
               text: { type: 'string', description: '要发送的正文，纯文本。' },
               mentions: MENTIONS_SCHEMA,
               contextSelection: CONTEXT_SELECTION_SCHEMA,
@@ -1455,7 +1456,7 @@ export function apply(ctx, rawConfig) {
               skillRefs: args.skillRefs,
               attachments: args.attachments,
               messageId: args.messageId,
-            });
+            }, undefined, exec.agent);
             const remote = Array.isArray(result.delivered) ? result.delivered : [];
             const remoteNote =
               remote.length === 0
@@ -1992,6 +1993,14 @@ export function apply(ctx, rawConfig) {
               note: opt('note'),
             }),
           };
+        case 'roomProjectStart':
+          return {ok:true,value:await node.startRoomProject({
+            room:str('room'),text:str('text'),messageId:str('messageId'),mentions:request.mentions,
+            waitForPlan:request.waitForPlan===true,volunteer:request.volunteer===true,
+            contextSelection:request.contextSelection,skillRefs:request.skillRefs,attachments:request.attachments,
+          })};
+        case 'roomProjectAction':
+          return {ok:true,value:await node.roomProjectAction(request)};
         case 'roomSay':
           return {
             ok: true,

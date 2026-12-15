@@ -1789,6 +1789,19 @@ lastNodes.find(n=>hasClass(n,'lm-composerInput')).props.onChange({target:{value:
 let releaseQuick;retainedSendGate=new Promise(resolve=>releaseQuick=resolve);const quickOne=lastNodes.find(n=>hasClass(n,'lm-sendBtn')).props.onClick();await settleIn(DraftRoomA);await switchTo(DraftRoomB);await switchTo(DraftRoomA);
 const quickTwo=lastNodes.find(n=>hasClass(n,'lm-sendBtn')).props.onClick();await settleIn(DraftRoomA);retainedSendGate=null;releaseQuick();await Promise.all([quickOne,quickTwo]);await settleIn(DraftRoomA);
 checks.push(['background quick-task uses the existing endpoint exactly once despite concurrent retry',retainedTasks.length===1&&retainedTasks[0].room==='room-draft-a'&&retainedCalls.at(-1).messageId===retainedCalls.at(-2).messageId&&lastNodes.find(n=>hasClass(n,'lm-taskPill')).props['aria-pressed']===false]);
+const goalCalls=[];
+const goalCall=async(method,payload)=>{
+ if(method==='roomDetail')return {...await retainedCall(method,payload),projectTasks:true,autoPlan:true,projects:[]};
+ if(['roomProjectStart','roomSay','roomAssign'].includes(method)){goalCalls.push({method,payload});return {delivered:[]};}
+ return retainedCall(method,payload);
+};
+const GoalRoom=()=>h(window.__roomPane,{room:{id:'room-goal'},sessionId:'human',self:answers.snapshot.self,call:goalCall});
+await switchTo(GoalRoom);
+lastNodes.find(n=>hasClass(n,'lm-composerInput')).props.onChange({target:{value:'先给我方案',selectionStart:5}});
+lastNodes.find(n=>hasClass(n,'lm-taskPill')).props.onClick();await settleIn(GoalRoom);
+checks.push(['Team goal offers claim and plan controls',lastText.includes('成员自行认领')&&lastText.includes('先给我方案，确认后执行')]);
+await lastNodes.find(n=>hasClass(n,'lm-sendBtn')).props.onClick();await settleIn(GoalRoom);
+checks.push(['Team goal submits once without ordinary assignment',goalCalls.length===1 && goalCalls[0].method==='roomProjectStart' && goalCalls[0].payload.text==='先给我方案']);
 const groupedTranscript=[0,1,2,3,4].map(index=>({id:'group-'+index,kind:'room-message',from:{nodeId:'node-b',sessionId:'session-9',title:'Reviewer'},text:'Line one\nLine two',sentAt:new Date(Date.UTC(2026,10,15,10,index)).toISOString()}));
 groupedTranscript.push({...groupedTranscript[4],id:'other-device',from:{nodeId:'node-c',sessionId:'session-9',title:'Reviewer'}});
 let holdGroupedRead=false,releaseGroupedRead;

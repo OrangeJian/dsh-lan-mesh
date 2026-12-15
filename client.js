@@ -818,7 +818,7 @@ function createRoomComposerDrafts() {
    if(record.attempt.current!==attempt)return false;
    record.attempt.current=null;
    if(record.revision!==revision)return false;
-   for(const [field,value] of Object.entries({draft:'',draftMentions:[],draftSkills:[],caret:0,quickTask:false}))record.values[field]=value;
+   for(const [field,value] of Object.entries({draft:'',draftMentions:[],draftSkills:[],caret:0,quickTask:false,discussionMode:false,waitForPlan:false,volunteer:false}))record.values[field]=value;
    record.attachments?.clear?.();record.revision++;
    for(const listener of [...record.observers])listener();
    return true;
@@ -1099,6 +1099,54 @@ function useComposerField(React,record,name,initial,canWrite=()=>true) {
 /* An element is never its own container, so the padding step stays a window query; the layout switch below is the pane-driven one that matters when the host main column is narrower than its window. */
 @media(max-width:650px){.lm-roomTaskBoard{padding:16px}}
 @container lm-task-board (max-width:650px){.lm-roomTaskBoard .lm-taskBoardFilters>*{width:100%}.lm-roomTaskBoard .lm-taskBoardRowHead{align-items:flex-start;flex-wrap:wrap}}
+
+.lm-taskList .lm-roomTaskBoard {min-width:0;padding:8px 2px;gap:10px}
+.lm-taskBoardScope {overflow-wrap:anywhere}
+.lm-taskBoardLanes {scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+.lm-taskBoardLanes .lm-taskBoardGroup {scroll-snap-align:start}
+.lm-taskBoardGroup h2::before {
+  content:"";display:inline-block;border-radius:50%;width:8px;height:8px;
+  margin-right:7px;background:var(--lane-accent,var(--dsw-alias-label-tertiary));
+}
+.lm-taskBoardGroup[data-lane=review],.lm-taskBoardGroup[data-lane=pending] {--lane-accent:var(--dsw-alias-state-warn-primary,#a76702)}
+.lm-taskBoardGroup[data-lane=doing] {--lane-accent:var(--dsw-alias-brand-primary,#537acd)}
+.lm-taskBoardGroup[data-lane=blocked] {--lane-accent:var(--dsw-alias-state-error-primary,#b43939)}
+.lm-taskBoardGroup[data-lane=done] {--lane-accent:var(--dsw-alias-state-success-primary,#209967)}
+.lm-boardProject {
+  min-width:0;color:inherit;line-height:1.55;font-size:13px;
+  background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:10px;
+}
+.lm-boardProject[open] {border-color:var(--dsw-alias-border-l2);box-shadow:var(--lmr-shadow-card)}
+.lm-boardProject summary {cursor:pointer;overflow-wrap:anywhere}
+.lm-boardProject > summary {padding:12px}
+.lm-boardProject summary::marker {color:var(--dsw-alias-label-secondary)}
+.lm-boardProject > summary > small {display:block;margin-top:4px;font-size:12px}
+.lm-boardProject > summary > .lm-taskBoardPreview {margin-top:6px}
+.lm-boardBody,.lm-boardWork,.lm-boardLegacy,.lm-boardConfirm {display:flex;flex-direction:column;gap:8px;min-width:0}
+.lm-boardBody {padding:12px;border-top:1px solid var(--dsw-alias-border-l1)}
+.lm-boardBody h3 {font-size:12px;margin:0;color:var(--dsw-alias-label-secondary)}
+.lm-boardBody p {margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.lm-boardWork,.lm-boardConfirm {background:var(--dsw-alias-bg-layer-2);padding:10px;border-radius:8px;gap:4px}
+.lm-boardArtifact {display:grid;gap:2px}
+.lm-boardArtifact code {white-space:pre-wrap;overflow-wrap:anywhere}
+.lm-boardHistory {padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1)}
+.lm-boardHistory > div {margin-top:8px;padding-left:8px;border-left:2px solid var(--dsw-alias-border-l2)}
+.lm-boardReason {color:var(--dsw-alias-state-error-primary,#b43939)}
+.lm-boardActions {display:flex;gap:6px;flex-wrap:wrap}
+.lm-boardActions button {max-width:100%;white-space:normal}
+.lm-boardConfirm textarea {
+  display:block;width:100%;box-sizing:border-box;margin:4px 0;resize:vertical;padding:6px;
+  font:inherit;color:inherit;background:var(--dsw-alias-bg-layer-1);border-radius:6px;
+  border:1px solid var(--dsw-alias-border-l2);
+}
+.lm-roomTaskBoard summary:focus-visible,.lm-boardConfirm textarea:focus-visible {
+  outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;
+}
+@container lm-task-board (max-width:650px) {
+  .lm-roomTaskBoard .lm-taskBoardFilters input {min-width:0;flex-basis:100%}
+  .lm-taskBoardGroup .lm-boardActions button {flex:1 1 auto;min-height:36px}
+  .lm-taskBoardLanes .lm-taskBoardGroup {padding:8px}
+}
     /* @ux-shell:task-board-styles:end */
 /* @ux-shell:owner-plan-styles:start */
 .lm-ownerPlanPanel{display:flex;flex-direction:column;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--dsw-alias-border-l1)}
@@ -2285,7 +2333,7 @@ function MessageBody(props) {
              );
        const bubbleContents = [];
        if (body !== null) bubbleContents.push(body);
-       if (props.onOpenTeam && /^team-(assigned|result|review)-/.test(message.id ?? '')) {
+       if (props.onOpenTeam && (props.project || /^team-(assigned|result|review)-/.test(message.id ?? ''))) {
          bubbleContents.push(h('button', { type:'button', className:'lm-btn', onClick:props.onOpenTeam }, '查看任务与验收'));
        }
        if (attachment !== null) bubbleContents.push(attachment);
@@ -3595,6 +3643,8 @@ function RoomTabs(props) {
        *  assigned to the first @mentioned member (or everyone if @all). */
       const [quickTask, setQuickTask] = draftField('quickTask',false);
       const [discussionMode,setDiscussionMode]=draftField('discussionMode',false);
+      const [waitForPlan,setWaitForPlan]=draftField('waitForPlan',false);
+      const [volunteer,setVolunteer]=draftField('volunteer',false);
       const [openTopic,setOpenTopic]=React.useState(null);
       /** Local originals and uploaded references stay in this room draft until acceptance. */
       const [attachmentRows, setAttachmentRows] = React.useState(()=>[...(draftRecord.attachments?.rows??[])]);
@@ -3651,6 +3701,7 @@ function RoomTabs(props) {
             room: value?.room ?? null,
             messages: Array.isArray(value?.messages) ? value.messages : [],
             viewer: value?.viewer ?? null,
+            projects:value?.projects??[],projectTasks:value?.projectTasks===true,autoPlan:value?.autoPlan===true,
             error: '',
           });
         } catch (error) {
@@ -3969,11 +4020,13 @@ function RoomTabs(props) {
             }));
           }
           if (attachmentRows.length) sayArgs.attachments=attachmentRows.map(row=>row.ref);
+          const asProject=quickTask && isLeader && detail.projectTasks;
+          if(asProject) Object.assign(sayArgs,{waitForPlan,volunteer});
           const fingerprint=JSON.stringify(sayArgs);
           if(sendAttempt.current?.fingerprint!==fingerprint)sendAttempt.current={fingerprint,messageId:window.crypto.randomUUID()};
           sayArgs.messageId=sendAttempt.current.messageId;
           const submittedAttempt=sendAttempt.current,submittedRevision=draftRecord.revision;
-          const value = await call('roomSay', sayArgs);
+          const value = await call(asProject?'roomProjectStart':'roomSay', sayArgs);
           if (discussionMode && draftLifetime.current.alive) setOpenTopic({roomId,id:sayArgs.messageId});
           const delivered = Array.isArray(value?.delivered) ? value.delivered : [];
           const failed = delivered.filter((row) => row.ok !== true);
@@ -3984,7 +4037,7 @@ function RoomTabs(props) {
           // first line (or first 40 chars), and the assignee is the first
           // @mention in the text — falling back to the room leader (i.e. the
           // sender) if nobody was named.
-          if (quickTask === true && isLeader === true && !submittedAttempt.taskStarted) {
+          if (!asProject && quickTask === true && isLeader === true && !submittedAttempt.taskStarted) {
             submittedAttempt.taskStarted=true;
             const firstLine = text.split('\n')[0].trim();
             const title = firstLine.length > 40 ? firstLine.slice(0, 40) + '…' : firstLine;
@@ -4269,6 +4322,16 @@ function RoomTabs(props) {
                 'div',
                 { className: 'lm-taskList' },
                 h(RoomTaskBoard, { key: roomId, h, React, modelOf: roomTaskBoardView, self,
+                  projects:detail.projects,canArchiveRoom:isLeader && !roomArchived,
+                  onAction:async(action,p,extra)=>{
+                    if(p.roomId!==roomId || !draftLifetime.current.alive) throw Error('请重新打开项目');
+                    if(p.kind==='team' && ['accept','reject'].includes(action)){
+                      await call(action==='accept'?'resultAccept':'resultReject',{roomId,taskId:p.id,executionId:p.executionId,
+                        generation:p.generation,resultHash:p.resultHash,requestId:window.crypto.randomUUID(),...extra});
+                    } else await call('roomProjectAction',{roomId,projectId:p.id,kind:p.kind,revision:p.revision,
+                      reviewHash:p.reviewHash,planHash:p.planHash,action,...extra});
+                    await load();
+                  },
                   room: view.id === roomId ? view : {id:roomId,tasks:[]}, onRefresh: () => load(),
                   renderTask: row => h(TaskItem,{key:row.key,task:row.task}),
                 }),
@@ -4424,7 +4487,7 @@ function RoomTabs(props) {
           notice === '' ? null : h('div', { className: noticeBad ? 'lm-error lm-note' : 'lm-ok lm-note' }, notice),
         ),
 
-        h(RoomTabs,{h,value:panelTab,prefix:roomTabPrefix,tasks:tasks.length,members:members.length,onSelect:setPanelTab,labels:{chat:COPY.chatTab,docs:COPY.docsTab,tasks:COPY.tasksLabel,members:'成员'}}),
+        h(RoomTabs,{h,value:panelTab,prefix:roomTabPrefix,tasks:tasks.length+(detail.projects?.length??0),members:members.length,onSelect:setPanelTab,labels:{chat:COPY.chatTab,docs:COPY.docsTab,tasks:COPY.tasksLabel,members:'成员'}}),
         memberContent,
         taskContent,
 
@@ -4461,7 +4524,8 @@ function RoomTabs(props) {
                   return h('button',{type:'button',key:topic.id,className:'lm-discussionCard','aria-expanded':selectedTopic===topic.id,onClick:()=>setOpenTopic({roomId,id:topic.id})},
                     h('small',null,'讨论话题'),h('strong',null,root?projectMessage(root.message.text).text:'查看话题'),h('span',null,posts.length+' 条发言 ›'));
                 }
-                if (topic.kind==='task') message={...message,text:'任务 · '+topic.text};
+                const project=topic.kind==='task' && detail.projects?.find(p=>p.id===topic.id && message.id===topic.id);
+                if (topic.kind==='task') message={...message,text:'任务 · '+(project?({planning:'拆分中',pending:'待确认',active:'进行中',claiming:'待认领',review:'待验收',blocked:'受阻',accepted:'已验收',archived:'已归档'}[project.status]+' · '):'')+topic.text};
                 // Look up the sender in the member list so remote humans and
                 // agents show their room display name (nickname / title) instead
                 // of just the node name that rides in the envelope.
@@ -4479,6 +4543,7 @@ function RoomTabs(props) {
                 const kind =
                   fromSession === HUMAN_SESSION_ID ? 'human' : fromSession === '' ? 'system' : 'agent';
                 return h(ChatBubble, {
+                  project,
                   onOpenTeam: isLeader && sessionId === HUMAN_SESSION_ID ? () => setPanelTab('tasks') : undefined,
                   key: typeof message.id==='string'?JSON.stringify([message.from?.nodeId??'',message.id]):`${messageStamp(message)}-${senderOf(message)}`,
                   message,
@@ -4495,6 +4560,10 @@ function RoomTabs(props) {
         ),
 
         contextDocuments.length+draftSkills.length+attachmentRows.length>0?h('details',{className:'lm-contextSummary'},h('summary',null,'本次发送上下文 · 文档 '+contextDocuments.length+' · 技能 '+draftSkills.length+' · 附件 '+attachmentRows.length),h('div',{className:'lm-contextSummaryBody'},...contextDocuments.map(ref=>h('div',{key:'doc:'+ref.documentId},'文档 · '+(ref.title||ref.documentId)+' · '+ref.revisionId)),...draftSkills.map((ref,index)=>h('div',{key:'skill:'+ref.name+index},'技能提示 · '+ref.name+' · '+(ref.sourceNodeName||ref.sourceNodeId))),...attachmentRows.map(row=>h('div',{key:row.id},'附件 · '+(row.file?.name||row.name||'文件')+' · '+row.status)))):null,
+        quickTask && detail.projectTasks ? h('div',{className:'lm-contextSummary'},
+          h('small',null,'直接写目标，@ 第一位远端 Agent 指定本次 Leader。'),
+          h('label',null,h('input',{type:'checkbox',checked:volunteer,onChange:e=>setVolunteer(e.target.checked)}),'成员自行认领'),
+          h('label',null,h('input',{type:'checkbox',disabled:!detail.autoPlan,checked:waitForPlan||!detail.autoPlan,onChange:e=>setWaitForPlan(e.target.checked)}),'先给我方案，确认后执行')):null,
         newMessageCount>0 ? h('div',{className:'lm-newMessages'},h('span',{role:'status','aria-live':'polite'},newMessageCount+' 条新消息'),h('button',{type:'button',className:'lm-btn lm-btnSmall lm-jumpLatest',onClick:jumpToLatest},'跳到最新')):null,
         h(
           'fieldset',
@@ -5580,31 +5649,254 @@ function projectMessageText(kind,id,text) {
 }
     /* @ux-shell:project-discussion:end */
     /* @ux-shell:task-board-model:start */
-/** Room task projection only: no Team execution or acceptance inference. */
 function canMoveRoomTask({task,nodeId,sessionId,isLeader}={}) {
- return isLeader===true||!!(typeof nodeId==='string'&&nodeId&&typeof sessionId==='string'&&sessionId&&task?.assignee?.nodeId===nodeId&&task.assignee.sessionId===sessionId);
+  return isLeader===true||!!(typeof nodeId==='string'&&nodeId&&typeof sessionId==='string'&&sessionId&&task?.assignee?.nodeId===nodeId&&task.assignee.sessionId===sessionId);
 }
-function roomTaskBoardView({rooms,self,query='',status='all',assignee='all'}={}) {
- const text=v=>typeof v==='string'?v:'';const states=['open','doing','blocked','done','unknown'];
- const labels={open:'待开始',doing:'进行中',blocked:'受阻',done:'已完成',unknown:'未知状态'};
- const allRows=[];
- for(const room of Array.isArray(rooms)?rooms:[]){if(!room||room.deleted===true||!text(room.id))continue;for(const task of Array.isArray(room.tasks)?room.tasks:[]){if(!task||task.deleted===true||!text(task.id))continue;const owner=task.assignee??{},nodeId=text(owner.nodeId),sessionId=text(owner.sessionId),ownerKey=nodeId&&sessionId?JSON.stringify([nodeId,sessionId]):null;const ownerName=text(owner.title)||text(owner.name)||sessionId||'负责人未知';const deviceName=text(owner.nodeName)||(nodeId===self?.nodeId?text(self?.name):'');const device=nodeId?(deviceName?deviceName+' · '+nodeId:nodeId):'来源设备未知';const state=states.slice(0,4).includes(task.status)?task.status:'unknown';allRows.push({key:JSON.stringify([room.id,task.id]),task,roomId:room.id,roomName:text(room.name)||room.id,title:text(task.title)||task.id,detail:text(task.detail),status:state,statusLabel:state==='unknown'?labels.unknown+(text(task.status)?' · '+task.status:''):labels[state],assigneeKey:ownerKey,assigneeName:ownerName,device,updatedAt:Number.isFinite(Date.parse(task.updatedAt))?task.updatedAt:'时间未知',source:'Room任务',archived:room.lifecycle?.status==='archived'});}}
- const counts=Object.fromEntries([['all',allRows.length],...states.map(id=>[id,allRows.filter(r=>r.status===id).length])]);
- const assignees=[...new Map(allRows.filter(r=>r.assigneeKey).map(r=>[r.assigneeKey,{key:r.assigneeKey,label:r.assigneeName+' · '+r.device}])).values()];
- const activeStatus=status==='all'||states.includes(status)&&counts[status]>0?status:'all';const activeAssignee=assignee==='all'||assignees.some(a=>a.key===assignee)?assignee:'all';const needle=text(query).trim().toLocaleLowerCase();
- const rows=allRows.filter(r=>(activeStatus==='all'||r.status===activeStatus)&&(activeAssignee==='all'||r.assigneeKey===activeAssignee)&&(!needle||[r.title,r.detail,r.roomName,r.roomId,r.assigneeName,r.device].join(' ').toLocaleLowerCase().includes(needle)));
- return {rows,groups:states.map(id=>({id,label:labels[id],rows:rows.filter(r=>r.status===id)})).filter(g=>g.rows.length),counts,assignees,activeStatus,activeAssignee};
+
+/** A room task's free-form status never grants Team review or approval authority. */
+function roomTaskBoardView({rooms, projects, self, query='', status='all', assignee='all'}={}) {
+  const text = value => typeof value === 'string' ? value : '';
+  const list = value => Array.isArray(value) ? value : [];
+  const labels = {
+    open:'待开始', pending:'待确认', claiming:'待认领', doing:'进行中', blocked:'受阻',
+    review:'待验收', done:'已完成', archived:'已归档', unknown:'未知状态',
+  };
+  const states = Object.keys(labels);
+  const lanes = new Map([
+    ['planning','doing'], ['pending','pending'], ['claiming','claiming'], ['active','doing'],
+    ['blocked','blocked'], ['review','review'], ['accepted','done'], ['archived','archived'],
+  ]);
+  const statusLabel = (lane, raw) => lane === 'unknown' && text(raw) ? '未知状态 · ' + raw : labels[lane];
+  const allRows = [];
+  for (const room of list(rooms)) {
+    if (!text(room?.id) || room.deleted === true) continue;
+    const scope = {roomId:room.id, roomName:text(room.name) || room.id, archived:room.lifecycle?.status === 'archived'};
+    for (const task of list(room.tasks)) {
+      if (!text(task?.id) || task.deleted === true) continue;
+      const owner = task.assignee ?? {};
+      const nodeId = text(owner.nodeId), sessionId = text(owner.sessionId);
+      const ownerKey = nodeId && sessionId ? JSON.stringify([nodeId,sessionId]) : null;
+      const ownerName = text(owner.title) || text(owner.name) || sessionId || '负责人未知';
+      const deviceName = text(owner.nodeName) || (nodeId === self?.nodeId ? text(self?.name) : '');
+      const device = nodeId ? (deviceName ? deviceName + ' · ' + nodeId : nodeId) : '来源设备未知';
+      const lane = task.archivedAt ? 'archived' : ['open','doing','blocked','done'].includes(task.status) ? task.status : 'unknown';
+      allRows.push({
+        ...scope, key:JSON.stringify([room.id,task.id]), task, title:text(task.title) || task.id, detail:text(task.detail),
+        status:lane, statusLabel:statusLabel(lane,task.status), assigneeKey:ownerKey, assigneeName:ownerName, device,
+        owners:ownerKey ? [{key:ownerKey,label:ownerName+' · '+device}] : [],
+        updatedAt:Number.isFinite(Date.parse(task.updatedAt)) ? task.updatedAt : '时间未知', source:'Room任务',
+      });
+    }
+
+    // The preview compatibility path accepts multiple rooms, but projects only
+    // belong to the currently selected room. A late response must not leak.
+    if (rooms.length !== 1) continue;
+    const members = new Map(list(room.members).filter(m => text(m?.key)).map(m => [m.key, m]));
+    const nameOf = key => text(members.get(key)?.title) || text(members.get(key)?.name) || text(key);
+    for (const project of list(projects)) {
+      if (!text(project?.id) || project.roomId !== room.id || project.deleted === true) continue;
+      const lane = lanes.get(project.status) ?? 'unknown';
+      const items = list(project.items).filter(item => text(item?.id)).map(item => ({
+        ...item, workerName:nameOf(item.workerKey), artifacts:list(item.artifacts).filter(a => text(a?.value)),
+      }));
+      const owners = [...new Set([project.leaderKey,...items.map(item => item.workerKey)].filter(text))].map(key => {
+        const member = members.get(key);
+        return {
+          key:member?.nodeId && member.sessionId ? JSON.stringify([member.nodeId,member.sessionId]) : key,
+          label:nameOf(key) === key ? key : nameOf(key)+' · '+key,
+        };
+      });
+      const detail = [project.goal,project.summary,project.reason,...owners.map(a => a.label),
+        ...items.flatMap(item => [item.title,item.summary,item.reason,...item.artifacts.map(a => a.value)])].map(text).join(' ');
+      allRows.push({
+        ...scope, key:JSON.stringify([room.id,'project',project.id]), project, title:text(project.title) || project.id,
+        status:lane, statusLabel:project.status === 'planning' ? '规划中' : statusLabel(lane,project.status),
+        assigneeName:nameOf(project.leaderKey), owners, items, detail,
+      });
+    }
+  }
+  const counts = {all:allRows.length};
+  for (const id of states) counts[id] = allRows.filter(row => row.status === id).length;
+  const assignees = [...new Map(allRows.flatMap(row => row.owners.map(owner => [owner.key,owner]))).values()];
+  const activeStatus = states.includes(status) && counts[status] > 0 ? status : 'all';
+  const activeAssignee = assignees.some(a => a.key === assignee) ? assignee : 'all';
+  const needle = text(query).trim().toLocaleLowerCase();
+  const rows = allRows.filter(row =>
+    (activeStatus === 'all' || row.status === activeStatus) &&
+    (activeAssignee === 'all' || row.owners.some(owner => owner.key === activeAssignee)) &&
+    (!needle || [row.title,row.detail,row.roomName,row.roomId,row.assigneeName,row.device].join(' ').toLocaleLowerCase().includes(needle)));
+  const groups = states.map(id => ({id,label:labels[id],rows:rows.filter(row => row.status === id)})).filter(g => g.rows.length);
+  return {rows,groups,labels,counts,assignees,activeStatus,activeAssignee};
 }
     /* @ux-shell:task-board-model:end */
     /* @ux-shell:task-board-component:start */
-/** Read-only cross-Room board; existing Room owns every task mutation. */
-function RoomTaskBoard(props){
- const {h,React}=props;const [query,setQuery]=React.useState(''),[status,setStatus]=React.useState('all'),[assignee,setAssignee]=React.useState('all');
- const model=props.modelOf({rooms:props.room?[props.room]:props.rooms,self:props.self,query,status,assignee});const labels={all:'全部状态',open:'待开始',doing:'进行中',blocked:'受阻',done:'已完成',unknown:'未知状态'};
- const lanes = ['open','doing','blocked','done','unknown']
-   .filter(id => (id !== 'unknown' || model.counts.unknown > 0) && (model.activeStatus === 'all' || model.activeStatus === id))
-   .map(id => model.groups.find(group => group.id === id) ?? {id,label:labels[id],rows:[]});
- return h('section',{className:'lm-roomTaskBoard'},h('header',null,h('h1',null,'任务看板'),props.onRefresh?h('button',{type:'button',className:'lm-btn',disabled:props.refreshing===true,'aria-busy':props.refreshing===true?'true':undefined,onClick:props.onRefresh},props.refreshing===true?'刷新中…':'刷新'):null),h('p',{className:'lm-taskBoardScope'},props.room?(props.room.name || props.room.id):'跨房间任务汇总 · 当前返回的 Room 任务；进入房间查看和核对，不代表 Team 执行或成果验收。'),h('div',{className:'lm-taskBoardFilters'},h('input',{type:'search',value:query,'aria-label':'搜索房间任务',placeholder:'搜索任务、项目或负责人',onChange:e=>setQuery(e.target.value)}),h('select',{value:model.activeStatus,'aria-label':'任务状态',onChange:e=>setStatus(e.target.value)},...Object.keys(labels).filter(id=>id==='all'||model.counts[id]>0).map(id=>h('option',{key:id,value:id},labels[id]+' '+model.counts[id]))),h('select',{value:model.activeAssignee,'aria-label':'任务负责人',onChange:e=>setAssignee(e.target.value)},h('option',{value:'all'},'全部负责人'),...model.assignees.map(a=>h('option',{key:a.key,value:a.key},a.label)))),h('div',{className:'lm-taskBoardLanes',role:'region','aria-label':'任务状态泳道',tabIndex:0},...lanes.map(group=>h('section',{key:group.id,className:'lm-taskBoardGroup'},h('h2',null,group.label+' '+group.rows.length),group.rows.length===0?h('small',{className:'lm-laneEmpty'},'暂无任务'):null,...group.rows.map(row=>props.renderTask?props.renderTask(row):h('button',{key:row.key,type:'button',className:'lm-roomRow lm-boardRow lm-taskBoardRow',onClick:()=>props.onOpenRoom?.(row.roomId),'aria-label':row.title+' · '+row.roomName+' · 进入房间'},h('div',{className:'lm-taskBoardRowHead'},h('strong',null,row.title),h('span',null,row.statusLabel)),h('div',null,row.roomName+' · '+row.roomId+(row.archived?' · 已归档':'')),h('small',null,row.assigneeName+' · '+row.device+' · '+row.updatedAt),row.detail?h('div',{className:'lm-taskBoardPreview'},row.detail):null))))));
+/** Decisions apply to exactly the displayed project snapshot. The parent
+ * refreshes from the room after an action. Never advance a lane locally. */
+function RoomBoardCardContent({h,React,row,onAction}) {
+  const {project,items} = row;
+  const [choice,setChoice] = React.useState(null);
+  const [draft,setDraft] = React.useState('');
+  const [pending,setPending] = React.useState(false);
+  const [error,setError] = React.useState('');
+  const lock = React.useRef(false);
+  const text = value => typeof value === 'string' ? value : '';
+  const labels = {
+    approve:['批准方案','确认批准'], accept:['验收通过','确认验收'], reject:['退回修改','确认退回','退回原因'],
+    claim:['认领','确认认领'], report:['提交成果','确认提交','成果说明'], rework:['重新派发','确认派发'],
+    archive:['归档','确认归档'], archiveRoom:['归档','确认归档'],
+  };
+  function choose(next) {
+    setChoice(next);
+    setDraft('');
+    setError('');
+  }
+  async function submit() {
+    const {action,itemId} = choice;
+    if (lock.current || (labels[action][2] && !draft.trim())) return;
+    lock.current = true;
+    setPending(true);
+    setError('');
+    try {
+      const input = itemId ? {itemId} : {};
+      if (action === 'reject') input.reason = draft.trim();
+      if (action === 'report') input.summary = draft.trim();
+      const result = await onAction(action,project ?? {id:row.task.id,roomId:row.roomId},input);
+      if (result?.ok === false) throw new Error(result.message || result.error?.message || result.code || '提交失败');
+      choose(null);
+    } catch (err) {
+      setError(err?.message || '提交失败，请刷新后核对任务状态。');
+    } finally {
+      lock.current = false;
+      setPending(false);
+    }
+  }
+  function actions(available,item) {
+    if (!onAction || !available.length) return null;
+    const title = item?.title || row.title;
+    if (!choice) {
+      return h('div',{className:'lm-boardActions'},...available.map(action =>
+        h('button',{key:action,type:'button',className:'lm-btn','aria-label':labels[action][0]+' · '+title,
+          onClick:() => choose({action,itemId:item?.id})},labels[action][0])));
+    }
+    if (choice.itemId !== item?.id || !available.includes(choice.action)) return null;
+    const [label,confirm,field] = labels[choice.action];
+    return h('div',{className:'lm-boardConfirm','aria-busy':pending},
+      h('strong',null,label+' · '+title),
+      field ? h('label',null,field+'（必填）',h('textarea',{rows:3,required:true,autoFocus:true,disabled:pending,value:draft,
+        onChange:e => setDraft(e.target.value)})) : null,
+      error ? h('div',{role:'alert',className:'lm-boardReason'},error) : null,
+      h('div',{className:'lm-boardActions'},
+        h('button',{type:'button',className:'lm-btn',autoFocus:!field,disabled:pending || (!!field && !draft.trim()),onClick:submit},
+          pending ? '提交中…' : confirm),
+        h('button',{type:'button',className:'lm-btn',disabled:pending,onClick:() => choose(null)},'取消')));
+  }
+  if (!project) return actions(['archiveRoom']);
+
+  const management = [];
+  if (project.canManage === true) {
+    if (project.status === 'pending') management.push('approve');
+    if (project.status === 'review') management.push('accept','reject');
+    if (project.status === 'accepted' && project.canArchive !== false) management.push('archive');
+    if (project.canRework === true) management.push('rework');
+  }
+  function itemActions(item) {
+    if (!['claiming','active','blocked'].includes(project.status)) return null;
+    if (item.canReport === true) return actions(['report'],item);
+    if (project.canClaim === true && item.status === 'claiming' && !item.workerKey) return actions(['claim'],item);
+    return null;
+  }
+  const states = new Map([
+    ['planned','待确认'],
+    ['pending','待确认'], ['claiming','待认领'], ['ready','待开始'], ['queued','已排队'],
+    ['active','进行中'], ['running','执行中'], ['blocked','受阻'], ['failed','失败'],
+    ['review','待验收'], ['done','已提交'], ['succeeded','执行成功'], ['accepted','已验收'], ['archived','已归档'],
+  ]);
+  const history = Array.isArray(project.history) ? project.history.filter(entry => text(entry?.summary) || text(entry?.reason)) : [];
+  return h('div',{className:'lm-boardBody'},
+    text(project.goal) ? h('p',null,project.goal) : null,
+    text(project.reason) ? h('p',{className:'lm-boardReason'},project.reason) : null,
+    items.length ? h('h3',null,'任务分工') : null,
+    ...items.map(item => h('div',{key:item.id,className:'lm-boardWork'},
+      h('strong',null,text(item.title) || item.id),
+      text(item.detail) ? h('p',null,item.detail) : null,
+      h('small',{title:text(item.workerKey)},(item.workerName || '未分配')+' · '+(states.get(item.status) || text(item.status) || '状态未知')),
+      text(item.summary) ? h('p',null,item.summary) : null,
+      text(item.reason) ? h('p',{className:'lm-boardReason'},item.reason) : null,
+      ...item.artifacts.map((a,i) => h('div',{key:i,className:'lm-boardArtifact'},
+        h('small',null,text(a.type) || '证据'),h('code',null,a.value))),
+      itemActions(item))),
+    text(project.summary) ? h('div',null,h('h3',null,'交付成果'),h('p',null,project.summary)) : null,
+    ...(Array.isArray(project.artifacts)?project.artifacts:[]).map((a,i)=>h('div',{key:'final-'+i,className:'lm-boardArtifact'},h('small',null,text(a.type)),h('code',null,text(a.value)))),
+    management.length && Number.isSafeInteger(project.revision) ? h('small',null,'当前版本 v'+project.revision) : null,
+    management.length && text(project.executionId) ? h('small',null,'执行记录 '+project.executionId) : null,
+    management.length && text(project.resultHash) ? h('small',null,'成果指纹 '+project.resultHash) : null,
+    actions(management),
+    history.length ? h('details',{className:'lm-boardHistory'},
+      h('summary',null,'历史记录 · '+history.length),
+      ...history.map((entry,i) => h('div',{key:i},
+        text(entry.at) ? h('small',null,entry.at) : null,
+        text(entry.summary) ? h('p',null,entry.summary) : null,
+        text(entry.reason) ? h('p',{className:'lm-boardReason'},'退回原因 · '+entry.reason) : null))) : null);
+}
+
+function RoomTaskBoard(props) {
+  const {h,React,room} = props;
+  const [query,setQuery] = React.useState('');
+  const [status,setStatus] = React.useState('all');
+  const [assignee,setAssignee] = React.useState('all');
+  const model = props.modelOf({rooms:room ? [room] : props.rooms,projects:room ? props.projects : undefined,self:props.self,query,status,assignee});
+  const labels = {all:'全部状态',...model.labels};
+  const defaultLanes = room ? ['pending','claiming','doing','blocked','review','done','archived'] : ['open','doing','blocked','done'];
+  const lanes = Object.keys(model.labels)
+    .filter(id => (defaultLanes.includes(id) || model.counts[id] > 0) && (model.activeStatus === 'all' || model.activeStatus === id))
+    .map(id => model.groups.find(group => group.id === id) ?? {id,label:labels[id],rows:[]});
+  const onAction = room && room.lifecycle?.status !== 'archived' && typeof props.onAction === 'function' ? props.onAction : undefined;
+  const scope = room ? [room.name || room.id, ...Object.keys(model.labels).filter(id => model.counts[id] > 0)
+    .map(id => labels[id]+' '+model.counts[id])].join(' · ') : '跨房间任务汇总 · 当前返回的 Room 任务；进入房间查看和核对，不代表 Team 执行或成果验收。';
+
+  function renderRow(row) {
+    const p = row.project;
+    if (!p) {
+      const card = props.renderTask ? props.renderTask(row) : h('button',{
+        key:row.key,type:'button',className:'lm-roomRow lm-boardRow lm-taskBoardRow',
+        onClick:() => props.onOpenRoom?.(row.roomId),'aria-label':row.title+' · '+row.roomName+' · 进入房间'},
+        h('div',{className:'lm-taskBoardRowHead'},h('strong',null,row.title),h('span',null,row.statusLabel)),
+        h('div',null,row.roomName+' · '+row.roomId+(row.archived ? ' · 已归档' : '')),
+        h('small',null,row.assigneeName+' · '+row.device+' · '+row.updatedAt),
+        row.detail ? h('div',{className:'lm-taskBoardPreview'},row.detail) : null);
+      if (!onAction || props.canArchiveRoom !== true || row.status !== 'done') return card;
+      return h('div',{key:row.key,className:'lm-boardLegacy'},card,
+        h(RoomBoardCardContent,{key:row.key,h,React,row,onAction}));
+    }
+    // Keep the native card expanded across refreshes. Reset any decision UI
+    // if the project, fixed result or permission scope has changed.
+    const snapshot = JSON.stringify([row.key,p.revision,p.status,p.executionId,p.resultHash,
+      !!onAction,p.canManage,p.canArchive,p.canRework,p.canClaim,row.items.map(i => [i.id,i.status,i.workerKey,i.canReport])]);
+    return h('details',{key:row.key,className:'lm-boardProject'},
+      h('summary',null,
+        h('strong',null,row.title),
+        h('small',{title:p.leaderKey},[row.assigneeName,row.statusLabel,row.items.length ? row.items.length+' 项分工' : ''].filter(Boolean).join(' · ')),
+        typeof p.summary === 'string' && p.summary ? h('span',{className:'lm-taskBoardPreview'},p.summary) : null),
+      h(RoomBoardCardContent,{key:snapshot,h,React,row,onAction}));
+  }
+
+  return h('section',{className:'lm-roomTaskBoard'},
+    h('header',null,h('h1',null,'任务看板'),props.onRefresh ? h('button',{
+      type:'button',className:'lm-btn',disabled:props.refreshing === true,'aria-busy':props.refreshing === true ? 'true' : undefined,
+      onClick:props.onRefresh},props.refreshing === true ? '刷新中…' : '刷新') : null),
+    h('p',{className:'lm-taskBoardScope'},scope),
+    h('div',{className:'lm-taskBoardFilters'},
+      h('input',{type:'search',value:query,'aria-label':'搜索房间任务',placeholder:'搜索任务、成果或负责人',onChange:e => setQuery(e.target.value)}),
+      h('select',{value:model.activeStatus,'aria-label':'任务状态',onChange:e => setStatus(e.target.value)},
+        ...Object.keys(labels).filter(id => id === 'all' || model.counts[id] > 0).map(id =>
+          h('option',{key:id,value:id},labels[id]+' '+model.counts[id]))),
+      h('select',{value:model.activeAssignee,'aria-label':'任务负责人',onChange:e => setAssignee(e.target.value)},
+        h('option',{value:'all'},'全部负责人'),...model.assignees.map(a => h('option',{key:a.key,value:a.key},a.label)))),
+    h('div',{className:'lm-taskBoardLanes',role:'region','aria-label':'任务状态泳道',tabIndex:0},
+      ...lanes.map(group => h('section',{key:group.id,className:'lm-taskBoardGroup','data-lane':group.id},
+        h('h2',null,group.label+' '+group.rows.length),
+        group.rows.length === 0 ? h('small',{className:'lm-laneEmpty'},'暂无任务') : null,
+        ...group.rows.map(renderRow)))));
 }
     /* @ux-shell:task-board-component:end */
     /* @ux-shell:owner-plan-model:start */

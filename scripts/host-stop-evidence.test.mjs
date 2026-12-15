@@ -15,6 +15,42 @@ const GENERATION = 1;
 const KEY = executionResourceKey(EXECUTION, GENERATION);
 const RESULT = { status: 'succeeded', summary: 'done' };
 const RESULT_HASH = resultHash(RESULT);
+const MESSAGE = 'message-stop-1';
+
+// Reproduce the public Session.readEvents contract without a model or a Host.
+function start(stop, { sessionId = SESSION, history = [] } = {}) {
+  const events = history.slice();
+  const session = {
+    id: sessionId,
+    get seq() { return events.length; },
+    async readEvents(from) { return events.slice(from); },
+  };
+  stop.recordStart({ executionId: EXECUTION, generation: GENERATION, sessionId, session, messageId: MESSAGE });
+  const append = (type, data) => events.push({ type, data, seq: events.length, time: Date.now() });
+  return {
+    session, append,
+    begin(turn = 1, id = MESSAGE) {
+      append('turn/start', { turn });
+      append('step/start', { turn, step: 1 });
+      append('user/message', { id, role: 'user' });
+    },
+    end(turn = 1, kind = 'completed') {
+      append('step/end', { turn, step: 1 });
+      append('turn/end', { turn, reason: { kind } });
+    },
+  };
+}
+
+function completed(stop, options) {
+  const log = start(stop, options);
+  log.begin();
+  log.end();
+  return log;
+}
+
+function query(stop) {
+  return stop.readStopProof({ ...request(), sessionId: SESSION, hostInstanceId: stop.instance.id });
+}
 
 test('the runtime instance id is a concrete per-process identity, not the node id', () => {
   const a = createHostRuntimeInstance({ now: () => 1_700_000_000_000, nonce: () => 'aaaa-bbbb' });
@@ -33,6 +69,72 @@ function source({ instance, confirm, live = [] } = {}) {
   });
 }
 
+test('enqueue, an unrelated turn, and the open target turn do not authorize a proof', async () => {
+  let calls = 0;
+  const stop = source({ confirm: () => { calls++; return true; } });
+  const log = start(stop);
+  await assert.rejects(query(stop), { code: 'SESSION_LIVE' });
+  log.begin(1, 'other');
+  log.end(1);
+  await assert.rejects(query(stop), { code: 'SESSION_LIVE' });
+  log.begin(2);
+  await assert.rejects(query(stop), { code: 'SESSION_LIVE' });
+  assert.equal(calls, 0);
+  log.end(2);
+  assert.equal((await query(stop)).stopped, true);
+  assert.equal(calls, 1);
+});
+
+test('a replaced start during the process check invalidates the earlier result', async () => {
+  const stop = source({ confirm: async () => { start(stop); return true; } });
+  completed(stop);
+  await assert.rejects(query(stop), { code: 'STALE_EXECUTION' });
+});
+
+test('old history, a mismatched end, and a synthetic interrupted end do not count', async () => {
+  const stop = source();
+  const history = await completed(stop).session.readEvents(0);
+  const log = start(stop, { history });
+  await assert.rejects(query(stop), { code: 'SESSION_LIVE' });
+  log.begin(2);
+  log.end(3);
+  await assert.rejects(query(stop), { code: 'SESSION_LIVE' });
+  const repaired = start(stop);
+  repaired.begin();
+  repaired.end(1, 'interrupted');
+  await assert.rejects(query(stop), { code: 'SESSION_LIVE' });
+});
+
+test('missing or unreadable session logs cannot prove a stop', async () => {
+  const stop = source();
+  stop.recordStart({ executionId: EXECUTION, generation: GENERATION, sessionId: SESSION, messageId: MESSAGE });
+  await assert.rejects(query(stop), { code: 'SESSION_LIVE' });
+  const log = completed(stop);
+  log.session.readEvents = async () => { throw new Error('unavailable'); };
+  await assert.rejects(query(stop), { code: 'SESSION_LIVE' });
+});
+
+test('the matched step must finish before the recorded turn end', async () => {
+  const stop = source();
+  const log = start(stop);
+  log.begin();
+  log.append('turn/end', { turn: 1, reason: { kind: 'completed' } });
+  await assert.rejects(query(stop), { code: 'SESSION_LIVE' });
+});
+
+test('replacing the wake while reading the turn skips descendant confirmation', async () => {
+  let calls = 0;
+  const stop = source({ confirm: () => { calls++; return true; } });
+  const log = completed(stop);
+  const readEvents = log.session.readEvents;
+  log.session.readEvents = async from => {
+    start(stop);
+    return readEvents(from);
+  };
+  await assert.rejects(query(stop), { code: 'STALE_EXECUTION' });
+  assert.equal(calls, 0);
+});
+
 test('a completed lifecycle plus a descendant confirmation yields the fixed attestation', async () => {
   const instance = createHostRuntimeInstance();
   const stop = source({ instance, confirm: async request => {
@@ -42,14 +144,12 @@ test('a completed lifecycle plus a descendant confirmation yields the fixed atte
     assert.equal(request.resultHash, RESULT_HASH);
     assert.equal(request.hostInstanceId, instance.id);
     assert.equal(request.sessionId, SESSION);
+    assert.equal(request.messageId, MESSAGE);
+    assert.equal(request.turn, 1);
     return true;
   } });
-  stop.recordStart({ executionId: EXECUTION, generation: GENERATION, sessionId: SESSION });
-  stop.recordEnd({ executionId: EXECUTION });
-  const proof = await stop.readStopProof({
-    executionId: EXECUTION, generation: GENERATION, key: KEY,
-    resultHash: RESULT_HASH, hostInstanceId: instance.id,
-  });
+  completed(stop);
+  const proof = await query(stop);
   assert.deepEqual(proof, {
     executionId: EXECUTION, generation: GENERATION, key: KEY, resultHash: RESULT_HASH,
     hostInstanceId: instance.id, stopped: true,
@@ -66,7 +166,7 @@ test('refusals are fail closed for every missing lifecycle fact', async () => {
     resultHash: RESULT_HASH, hostInstanceId: instance.id,
   }), { code: 'NOT_STARTED_ON_THIS_HOST' });
 
-  stop.recordStart({ executionId: EXECUTION, generation: GENERATION, sessionId: SESSION });
+  const log = start(stop);
   // Wrong generation.
   await assert.rejects(stop.readStopProof({
     executionId: EXECUTION, generation: 2, key: KEY,
@@ -77,35 +177,21 @@ test('refusals are fail closed for every missing lifecycle fact', async () => {
     executionId: EXECUTION, generation: GENERATION, key: KEY,
     resultHash: RESULT_HASH, hostInstanceId: 'other-instance',
   }), { code: 'INSTANCE_MISMATCH' });
-  // Session still live: the followup has not resolved.
-  await assert.rejects(stop.readStopProof({
-    executionId: EXECUTION, generation: GENERATION, key: KEY,
-    resultHash: RESULT_HASH, hostInstanceId: instance.id,
-  }), { code: 'SESSION_LIVE' });
+  await assert.rejects(query(stop), { code: 'SESSION_LIVE' });
 
-  stop.recordEnd({ executionId: EXECUTION });
+  log.begin();
+  log.end();
   // With the default confirmation backend the proof is now possible; a
   // backend that refuses or errors keeps the proof refused.
-  await stop.readStopProof({
-    executionId: EXECUTION, generation: GENERATION, key: KEY,
-    resultHash: RESULT_HASH, hostInstanceId: instance.id,
-  });
+  await query(stop);
 
   const throwing = source({ instance, confirm: async () => { throw new Error('no os backend'); } });
-  throwing.recordStart({ executionId: EXECUTION, generation: GENERATION, sessionId: SESSION });
-  throwing.recordEnd({ executionId: EXECUTION });
-  await assert.rejects(throwing.readStopProof({
-    executionId: EXECUTION, generation: GENERATION, key: KEY,
-    resultHash: RESULT_HASH, hostInstanceId: instance.id,
-  }), { code: 'DESCENDANTS_UNPROVEN' });
+  completed(throwing);
+  await assert.rejects(query(throwing), { code: 'DESCENDANTS_UNPROVEN' });
 
   const refusing = source({ instance, confirm: async () => false });
-  refusing.recordStart({ executionId: EXECUTION, generation: GENERATION, sessionId: SESSION });
-  refusing.recordEnd({ executionId: EXECUTION });
-  await assert.rejects(refusing.readStopProof({
-    executionId: EXECUTION, generation: GENERATION, key: KEY,
-    resultHash: RESULT_HASH, hostInstanceId: instance.id,
-  }), { code: 'DESCENDANTS_UNPROVEN' });
+  completed(refusing);
+  await assert.rejects(query(refusing), { code: 'DESCENDANTS_UNPROVEN' });
 });
 
 test('a source without a descendant-process backend refuses every proof', async () => {
@@ -113,12 +199,8 @@ test('a source without a descendant-process backend refuses every proof', async 
   // Construction succeeds (the product wires this source unconditionally),
   // but no proof is ever possible: the refusal is at request time.
   const backendless = createHostStopProofSource({ instance });
-  backendless.recordStart({ executionId: EXECUTION, generation: GENERATION, sessionId: SESSION });
-  backendless.recordEnd({ executionId: EXECUTION });
-  await assert.rejects(backendless.readStopProof({
-    executionId: EXECUTION, generation: GENERATION, key: KEY,
-    resultHash: RESULT_HASH, hostInstanceId: instance.id,
-  }), { code: 'DESCENDANTS_UNPROVEN' });
+  completed(backendless);
+  await assert.rejects(query(backendless), { code: 'DESCENDANTS_UNPROVEN' });
   assert.throws(() => createHostStopProofSource({ instance: { id: 'bad id with spaces' } }), { code: 'BAD_CONFIG' });
   assert.throws(() => createHostStopProofSource({ instance, listLiveAgents: 'not-a-function' }), { code: 'BAD_CONFIG' });
 });
@@ -158,8 +240,7 @@ test('the real source satisfies the reclaim adapter end-to-end once lifecycle an
   await withLedger('adapter-positive', async ({ ledgerFile }) => {
     const instance = createHostRuntimeInstance();
     const stop = source({ instance });
-    stop.recordStart({ executionId: EXECUTION, generation: GENERATION, sessionId: SESSION });
-    stop.recordEnd({ executionId: EXECUTION });
+    completed(stop);
     const provider = createHostReclaimEvidenceProvider({
       nodeId: NODE, ledgerFile, hostInstanceId: instance.id,
       readStopProof: stop.readStopProof,
@@ -176,10 +257,21 @@ test('an unfinished lifecycle keeps the reclaim adapter refused (fail closed)', 
   await withLedger('adapter-incomplete', async ({ ledgerFile }) => {
     const instance = createHostRuntimeInstance();
     const stop = source({ instance });
-    stop.recordStart({ executionId: EXECUTION, generation: GENERATION, sessionId: SESSION });
+    start(stop);
     const provider = createHostReclaimEvidenceProvider({
       nodeId: NODE, ledgerFile, hostInstanceId: instance.id,
       readStopProof: stop.readStopProof,
+    });
+    await assert.rejects(provider(request()), { code: 'QUIESCENCE_UNAVAILABLE' });
+  });
+});
+
+test('a completed turn in a different worker session cannot attest the retained result', async () => {
+  await withLedger('worker-changed', async ({ ledgerFile }) => {
+    const stop = source();
+    completed(stop, { sessionId: 'other-worker' });
+    const provider = createHostReclaimEvidenceProvider({
+      nodeId: NODE, ledgerFile, hostInstanceId: stop.instance.id, readStopProof: stop.readStopProof,
     });
     await assert.rejects(provider(request()), { code: 'QUIESCENCE_UNAVAILABLE' });
   });
@@ -192,8 +284,7 @@ test('a host process restart invalidates prior bindings (new instance id)', asyn
     const stop = source({ instance: restarted });
     // The old instance recorded start+end before dying; the new one has none.
     const legacy = source({ instance: old });
-    legacy.recordStart({ executionId: EXECUTION, generation: GENERATION, sessionId: SESSION });
-    legacy.recordEnd({ executionId: EXECUTION });
+    completed(legacy);
     const provider = createHostReclaimEvidenceProvider({
       nodeId: NODE, ledgerFile, hostInstanceId: restarted.id,
       readStopProof: stop.readStopProof,

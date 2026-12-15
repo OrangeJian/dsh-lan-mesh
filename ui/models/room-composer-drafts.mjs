@@ -17,7 +17,7 @@ export function createRoomComposerDrafts() {
    if(record.attempt.current!==attempt)return false;
    record.attempt.current=null;
    if(record.revision!==revision)return false;
-   for(const [field,value] of Object.entries({draft:'',draftMentions:[],draftSkills:[],caret:0,quickTask:false}))record.values[field]=value;
+   for(const [field,value] of Object.entries({draft:'',draftMentions:[],draftSkills:[],caret:0,quickTask:false,discussionMode:false,waitForPlan:false,volunteer:false}))record.values[field]=value;
    record.attachments?.clear?.();record.revision++;
    for(const listener of [...record.observers])listener();
    return true;

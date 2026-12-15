@@ -408,7 +408,11 @@ test('integration: idle plus archived without an explicit stop proof fails close
 test('integration: matching host proof is checked again against the durable reservation', async () => {
   let observations = 0;
   await withWorkspace('verified-release', {
-    stopProofSource: identity => { observations++; return stopProof(identity); },
+    stopProofSource: ({ sessionId, ...identity }) => {
+      assert.equal(sessionId, SESSION);
+      observations++;
+      return stopProof(identity);
+    },
   }, async ctx => {
     await reclaimExecutionWorkspace(ctx.options());
     assert.equal(observations, 2);

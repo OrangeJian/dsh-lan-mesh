@@ -36,3 +36,51 @@
 /* An element is never its own container, so the padding step stays a window query; the layout switch below is the pane-driven one that matters when the host main column is narrower than its window. */
 @media(max-width:650px){.lm-roomTaskBoard{padding:16px}}
 @container lm-task-board (max-width:650px){.lm-roomTaskBoard .lm-taskBoardFilters>*{width:100%}.lm-roomTaskBoard .lm-taskBoardRowHead{align-items:flex-start;flex-wrap:wrap}}
+
+.lm-taskList .lm-roomTaskBoard {min-width:0;padding:8px 2px;gap:10px}
+.lm-taskBoardScope {overflow-wrap:anywhere}
+.lm-taskBoardLanes {scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+.lm-taskBoardLanes .lm-taskBoardGroup {scroll-snap-align:start}
+.lm-taskBoardGroup h2::before {
+  content:"";display:inline-block;border-radius:50%;width:8px;height:8px;
+  margin-right:7px;background:var(--lane-accent,var(--dsw-alias-label-tertiary));
+}
+.lm-taskBoardGroup[data-lane=review],.lm-taskBoardGroup[data-lane=pending] {--lane-accent:var(--dsw-alias-state-warn-primary,#a76702)}
+.lm-taskBoardGroup[data-lane=doing] {--lane-accent:var(--dsw-alias-brand-primary,#537acd)}
+.lm-taskBoardGroup[data-lane=blocked] {--lane-accent:var(--dsw-alias-state-error-primary,#b43939)}
+.lm-taskBoardGroup[data-lane=done] {--lane-accent:var(--dsw-alias-state-success-primary,#209967)}
+.lm-boardProject {
+  min-width:0;color:inherit;line-height:1.55;font-size:13px;
+  background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:10px;
+}
+.lm-boardProject[open] {border-color:var(--dsw-alias-border-l2);box-shadow:var(--lmr-shadow-card)}
+.lm-boardProject summary {cursor:pointer;overflow-wrap:anywhere}
+.lm-boardProject > summary {padding:12px}
+.lm-boardProject summary::marker {color:var(--dsw-alias-label-secondary)}
+.lm-boardProject > summary > small {display:block;margin-top:4px;font-size:12px}
+.lm-boardProject > summary > .lm-taskBoardPreview {margin-top:6px}
+.lm-boardBody,.lm-boardWork,.lm-boardLegacy,.lm-boardConfirm {display:flex;flex-direction:column;gap:8px;min-width:0}
+.lm-boardBody {padding:12px;border-top:1px solid var(--dsw-alias-border-l1)}
+.lm-boardBody h3 {font-size:12px;margin:0;color:var(--dsw-alias-label-secondary)}
+.lm-boardBody p {margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.lm-boardWork,.lm-boardConfirm {background:var(--dsw-alias-bg-layer-2);padding:10px;border-radius:8px;gap:4px}
+.lm-boardArtifact {display:grid;gap:2px}
+.lm-boardArtifact code {white-space:pre-wrap;overflow-wrap:anywhere}
+.lm-boardHistory {padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1)}
+.lm-boardHistory > div {margin-top:8px;padding-left:8px;border-left:2px solid var(--dsw-alias-border-l2)}
+.lm-boardReason {color:var(--dsw-alias-state-error-primary,#b43939)}
+.lm-boardActions {display:flex;gap:6px;flex-wrap:wrap}
+.lm-boardActions button {max-width:100%;white-space:normal}
+.lm-boardConfirm textarea {
+  display:block;width:100%;box-sizing:border-box;margin:4px 0;resize:vertical;padding:6px;
+  font:inherit;color:inherit;background:var(--dsw-alias-bg-layer-1);border-radius:6px;
+  border:1px solid var(--dsw-alias-border-l2);
+}
+.lm-roomTaskBoard summary:focus-visible,.lm-boardConfirm textarea:focus-visible {
+  outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;
+}
+@container lm-task-board (max-width:650px) {
+  .lm-roomTaskBoard .lm-taskBoardFilters input {min-width:0;flex-basis:100%}
+  .lm-taskBoardGroup .lm-boardActions button {flex:1 1 auto;min-height:36px}
+  .lm-taskBoardLanes .lm-taskBoardGroup {padding:8px}
+}
