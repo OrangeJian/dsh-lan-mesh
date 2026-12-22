@@ -17,7 +17,7 @@
   - `docs/handoffs/round-02-baseline-batch-manifest-2026-12-22.md`（新增）
   - `docs/handoffs/round-02-summary-handoff-2026-12-22.md`（新增：本总结与交接）
 - **未触碰**：`ROADMAP.md`、`docs/verification-record.md`、`README.md`、任何 `src/**`/`lib/**`/`ui/**`/`scripts/**`/`package*.json`；未运行 `npm run build`，未执行 `git add`/`git commit` 基线文件；源码与生成产物 0 改动。
-- **提交后树指纹补录**：见 `docs/handoffs/round-02-baseline-batch-manifest-2026-12-22.md` 第七节与本节第 6 条（提交后复跑并追加）。
+- **提交后树指纹补录**：见 `docs/handoffs/round-02-baseline-batch-manifest-2026-12-22.md` 第 8 节与本节第 6 节。
 
 ## 3. 命令与实测结果
 
@@ -36,7 +36,7 @@
 | `DSH_HOME="$TMPHOME" node scripts/panel-check.mjs` | 0 | `panel check: 315/315 assertions passed`、`panel check ok` |
 | `DSH_HOME="$TMPHOME" npm run test:team:smoke` | 0 | 3 行 Team HTTP smoke（stub model runtime） |
 | `DSH_HOME="$TMPHOME" node --test scripts/team-m6-schedule.test.mjs` | 0 | 18/18 pass |
-| `git status --short docs/ux` | — | 空（9 个预览 HTML 副作用无 diff） |
+| `git status --short docs/ux` | — | 空（默认断言模式不写文件，未设 `MESH_*_CAPTURE` 导出开关） |
 | `git diff --check` | 0 | 无空白错误；命令前后 `git diff` SHA-256 不变 |
 
 ## 4. 异常场景与处理
@@ -46,15 +46,15 @@
 
 ## 5. 设计差异与部署要求
 
-- **设计差异**：无。相对 Codex 第 2 轮计划未扩大范围；未升版本、未重建产物、未执行任何基线提交。
-- **部署要求**：无新部署；仍为 `1.0.0` 本地候选版。清单第 6 节 3 批提交方案仅提案，**须负责人确认后**方可执行；提交时保持源码与生成产物同批，严禁 reset/clean/stash/rebase/merge 或 `git add -A`。
+- **设计差异**：无。相对 Codex 第 2 轮计划未扩大范围；未升版本、未重建产物、未执行任何基线提交。（第 4 轮复查发现原清单第 6 节 3 批提案与「源码与产物同批」冲突，已撤回并改为 204 文件原子提交提案，详见清单第 6 节与第 4 轮交接。）
+- **部署要求**：无新部署；仍为 `1.0.0` 本地候选版。清单第 6 节现行提案为「一次原子提交 204 个基线文件」，**须负责人确认后**方可执行；严禁 reset/clean/stash/rebase/merge 或 `git add -A`。
 - **协作规则更新**：负责人新增「同轮连续 3 次未通过 Codex 验收则转由 Codex 实施，lead 审查其开发结果并提炼本轮经验，再继续下一轮」；已同步 Codex，自后续轮次生效。
 
 ## 6. 未解决问题与下一轮门禁
 
-- 基线 100 M + 20 ?? 未提交，等待负责人确认分批提交方案；`README.md:194-201` 旧计数（54/11/82/287）待后续轮次对齐。
+- 基线 100 M + 20 ?? 未提交，等待负责人确认第 4 轮原子提交确认包；`README.md` 验证口径已在第 3 轮工作树对齐但仍未提交。
 - 真实双机、真实浏览器、真实模型/Worker、R2 宿主后代进程退出证明与显式回收、M6 真机开关/断连恢复/重放均为 `NOT RUN`，见 [统一验证记录](../verification-record.md) 第五节与 [双机验收](../acceptance-100.md)。
-- 提交后复跑已完成并补录至清单第 8 节：验证提交 `a14f06ff4e6b691e14c6a8c9ae0323235fa4d5aa`，2026-12-22T22:46:49+0800，第五节命令全部 exit 0（933/933、315/315、82/82、18/18、team:smoke 3 行），树指纹仍为 `66b42bfb...`（120 条：100 M + 20 ??）；补录本身为纯文档追加。
+- 提交后复跑已完成并补录至清单第 8 节：验证提交 `a14f06ff4e6b691e14c6a8c9ae0323235fa4d5aa`，2026-12-22T22:46:49+0800，Codex 第 2 轮计划第五节命令全部 exit 0（933/933、315/315、82/82、18/18、team:smoke 3 行），树指纹仍为 `66b42bfb...`（120 条：100 M + 20 ??）；补录本身为纯文档追加。该节 `TMPHOME=...8i8yGu` 与本节提交前目录 `...uDdmQa` 的差异未核实，按原始记录保留。
 
 ## 7. 下一轮计划
 

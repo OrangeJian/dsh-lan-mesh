@@ -14,10 +14,10 @@
 - 版本：`1.0.0`（`package.json`、`package-lock.json`、`src/client.ts`、`client.js` 四载体一致；纯文档轮次按 `docs/development-workflow.md:5` 不升版本）
 - 本轮提交文件清单：
   - `docs/verification-record.md`（新增：统一验证记录）
-  - `ROADMAP.md`（`:20` P0 ② 行追加记录链接与状态说明；提交含该文件相对基线的完整工作树内容）
+  - `ROADMAP.md`（`:20` P0 ② 行追加记录链接与状态说明；**范围偏差如实记录**：`b467ff7` 提交的是该文件相对 `2d362f0` 的完整工作树内容，含既有顶部候选版本/TS 说明与 P0 ① 改写，共 7+/-3 行，并非仅追加 P0 ② 链接）
   - `docs/handoffs/round-01-verification-record-2026-12-22.md`（新增：本总结与交接）
 - **未触碰**：`package.json`、`package-lock.json`、`src/**`、`client.js`、`index.js`、`lib/**`、`ui/**`、`README.md`、`docs/acceptance-100.md`、`docs/solution-design.md`、`docs/development-workflow.md`、`scripts/**`；未运行 `npm run build`；源码与生成产物 0 改动。
-- **未提交改动保留**：基线工作树中 101 个已修改文件与 20 个其他未跟踪文件（TS 迁移、工作台、1.0.0 候选等）原样保留，未执行 reset、clean、stash、rebase 或 merge。
+- **未提交改动保留**：因 `ROADMAP.md` 已随本轮提交，b467ff7 之后剩余基线为 **100 个已修改文件 + 20 个未跟踪条目（120 条）**（TS 迁移、工作台、1.0.0 候选等）原样保留，未执行 reset、clean、stash、rebase 或 merge。
 
 ## 3. 命令与实测结果
 
@@ -36,7 +36,7 @@
 | `DSH_HOME="$TMPHOME" node --test scripts/team-m6-schedule.test.mjs` | 0 | 18/18 pass |
 | `git diff --check` | 0 | 无空白错误 |
 
-命令期基线为 121 条状态（101 M + 20 ??）、`git diff` SHA-256 `b50509bd5b6bfdfbed4e93d1142964b21fdf8f09672587f4e9d51d6c302cd6d7`（`+34592 -26065`）；命令执行前后一致，`panel-check.mjs` 的 9 个预览 HTML 副作用未造成跟踪文件 diff。交付基线为 122 条（101 M + 21 ??）、`9237abae05f5b9f5f6541b0a789ced53f31c8d530ca8125b922a2eb9bbb6fd05`（`+34593 -26066`），差异仅来自 `ROADMAP.md:20` 与本记录的新增。
+命令期基线为 121 条状态（101 M + 20 ??）、`git diff` SHA-256 `b50509bd5b6bfdfbed4e93d1142964b21fdf8f09672587f4e9d51d6c302cd6d7`（`+34592 -26065`）；命令执行前后一致，`panel-check.mjs` 默认断言模式不写文件（仅 `MESH_*_CAPTURE=1` 时导出 12 个预览 HTML，见 `scripts/panel-check.mjs:683`），本次 `git status --short docs/ux` 为空。交付基线为 122 条（101 M + 21 ??）、`9237abae05f5b9f5f6541b0a789ced53f31c8d530ca8125b922a2eb9bbb6fd05`（`+34593 -26066`），差异仅来自 `ROADMAP.md:20` 与本记录的新增；提交 `b467ff7`、`d534154` 后剩余基线为 120 条（100 M + 20 ??）。
 
 ## 4. 异常场景与处理
 
@@ -45,15 +45,15 @@
 
 ## 5. 设计差异与部署要求
 
-- **设计差异**：无。相对 Codex 计划未调整范围、命令或判据；未升版本、未重建产物。
+- **设计差异**：无命令或判据调整；唯一范围偏差是 `ROADMAP.md` 随本轮一并提交了既有工作树改动（见 `:17`），已如实留痕；未升版本、未重建产物。
 - **部署要求**：无新部署；仍为 `1.0.0` 本地候选版，两条机器安装同一发行包并重载后核对面板与服务端版本一致。真机验收需 Node 24.24.0、DSH 0.3.0-rc.4 与可信局域网双机，按 `docs/acceptance-100.md` 执行。
 
 ## 6. 未解决问题与下一轮门禁
 
-- 发布提交后须在最终 SHA 复跑统一命令块并补录 `docs/verification-record.md` 第六节占位字段（最终 SHA、复跑计数与退出码、干净/脏树指纹）。
+- 发布提交后须在最终 SHA 复跑统一命令块；`docs/verification-record.md` 第六节的文档提交复跑结果已补录，但候选代码尚未进入发布 SHA，故发布 SHA 复跑仍待执行。
 - 真实 DSH 真机、物理双机发现/白名单、真实浏览器交互、真实模型与远端 Worker 派单、R2 宿主后代进程退出证明与显式回收、M6 真机开关/断连恢复/重放均为 `NOT RUN`；`docs/acceptance-100.md` 表格仍为「待验」，不得据自动化结果宣称真机通过。
-- `README.md` 验证一节仍为旧计数（54/11/82/287），本轮按计划未改；统一口径以 `docs/verification-record.md` 为准。
-- 基线中的 101 个已修改文件与 20 个其他未跟踪文件仍未提交，待后续轮次按 Codex 方案分批整理与提交。
+- `README.md` 验证一节在本轮时点仍为旧计数（54/11/82/287），按计划未改；第 3 轮已在工作树对齐，但 README 仍未提交，统一口径以 `docs/verification-record.md` 为准。
+- 基线中的 100 个已修改文件与 20 个其他未跟踪文件仍未提交，提交方案见第 4 轮原子提交确认包（待负责人确认）。
 
 ## 7. 下一轮计划
 

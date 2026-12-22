@@ -15,7 +15,7 @@
 | `git diff --check` | 退出码 0 |
 | 版本载体 | `package.json:3`、`package-lock.json:3,9`、`src/client.ts:4`、`client.js:5` 均为 `1.0.0` |
 
-**SHA 语义**：HEAD `d534154` 与磁盘内容并非一一对应；上述 `git diff` SHA-256 与 120 条状态共同界定基线。第 1 轮 `b467ff7` 的复跑证据针对的是同一 120 条脏树状态（详见 [统一验证记录](../../verification-record.md) 第三/四/六节），不得冒充未来提交后 SHA 的验证，也不得用提交后 SHA 冒充本基线。
+**SHA 语义**：HEAD `d534154` 与磁盘内容并非一一对应；上述 `git diff` SHA-256 与 120 条状态共同界定**已跟踪文件**的基线，不覆盖未跟踪文件内容（完整 204 文件内容指纹见第 4 轮 [基线文件清单](round-04-baseline-files-2026-12-22.tsv)）。第 1 轮 `b467ff7` 的复跑证据针对的是同一 120 条脏树状态（详见 [统一验证记录](../verification-record.md) 第三/四/六节），不得冒充未来提交后 SHA 的验证，也不得用提交后 SHA 冒充本基线。
 
 ## 2. 完整文件清单（100 M + 20 ??）
 
@@ -46,7 +46,7 @@
 
 ## 3. 源码 ↔ 生成产物映射
 
-依据 [开发协作规范](../../development-workflow.md)「TypeScript 源码与 DSH 加载入口」：
+依据 [开发协作规范](../development-workflow.md)「TypeScript 源码与 DSH 加载入口」：
 
 | 修改内容 | 源码 | 生成产物 | 当前核对 |
 |---|---|---|---|
@@ -61,7 +61,7 @@
 
 ## 4. 验证证据与口径
 
-- 统一验证记录：[docs/verification-record.md](../../verification-record.md) 第三节（命令块）、第四节（实测计数）、第六节（`b467ff7` 上同一 120 条脏树状态的复跑结果）。
+- 统一验证记录：[docs/verification-record.md](../verification-record.md) 第三节（命令块）、第四节（实测计数）、第六节（`b467ff7` 上同一 120 条脏树状态的复跑结果）。
 - 当前基线复验（2026-12-22T22:41:09+0800，`TMPHOME=/tmp/dsh-mesh-verify-uDdmQa`，全部 exit 0）：
   - `npm run check:ts` 0（无输出）；`npm run check:client-build` 0（`client UI blocks match source`）
   - `node --test scripts/version-consistency.test.mjs` 2/2 pass
@@ -71,28 +71,27 @@
   - `DSH_HOME="$TMPHOME" npm run test:team:smoke` 3 行（stub model runtime）
   - `DSH_HOME="$TMPHOME" node --test scripts/team-m6-schedule.test.mjs` 18/18 pass
   - `git status --short docs/ux` 空；命令前后 `git diff | shasum -a 256` 均为 `66b42bfb...`；`git diff --check` 0
-- 自动化通过不等于真机验收；`NOT RUN` 边界（真实双机、真实浏览器、真实模型/Worker、R2 宿主后代进程退出证明与显式回收、M6 真机开关与重放）仍以 [统一验证记录](../../verification-record.md) 第五节与 [双机验收](../../acceptance-100.md) 为准。
+- 自动化通过不等于真机验收；`NOT RUN` 边界（真实双机、真实浏览器、真实模型/Worker、R2 宿主后代进程退出证明与显式回收、M6 真机开关与重放）仍以 [统一验证记录](../verification-record.md) 第五节与 [双机验收](../acceptance-100.md) 为准。
 
 ## 5. 异常与风险清单
 
-1. `README.md:194-201` 验证命令与计数（54/11/82/287）为历史口径，与当前 933/315/82 不一致；本轮按计划未改，统一口径以 `docs/verification-record.md` 为准，留待后续轮次对齐。（第 3 轮已对齐 README「验证」小节为 933/315/82/18 并链接统一验证记录，详见 `docs/handoffs/round-03-summary-handoff-2026-12-22.md`；README 仍在工作树，待负责人确认批次后提交。）
+1. `README.md:194-201` 验证命令与计数（54/11/82/287）在**第 2 轮时点**为历史口径，与当时 933/315/82 不一致；本轮按计划未改，统一口径以 `docs/verification-record.md` 为准。（第 3 轮已在工作树对齐 README「验证」小节为 933/315/82/18 并链接统一验证记录，详见 `docs/handoffs/round-03-summary-handoff-2026-12-22.md`；README 未提交，待负责人确认批次后提交。）
 2. `docs/acceptance-100.md:12-21` 双机验收表仍为「待验」；0.9/1.0 只在本地两个 HTTP 节点/回环地址模拟重启，真实局域网广播、浏览器交互与模型未实测。
 3. R2 生产宿主缺确认后代进程退出的后端（`lib/host-stop-evidence.mjs:18-27`、`docs/architecture/codebuddy-handoff.md:22`），现有回收入口 fail closed；M6 生产多机派单仍 `NOT RUN`（`docs/architecture/m6-candidate-scope.md:28`）。
-4. `scripts/panel-check.mjs` 会重写 `docs/ux/ux1e-drafts-preview`、`ux2a-message-preview`、`ux2b-body-preview`、`ux2c-room-preview` 下 9 个预览 HTML；复跑后 `git status --short docs/ux` 为空，未产生额外 diff，但后续提交仍需复核。
+4. `scripts/panel-check.mjs` 默认断言模式不写文件；仅当 `MESH_ROOM_TABS_CAPTURE`、`MESH_BODY_CAPTURE`、`MESH_ROOM_CAPTURE`、`MESH_DRAFT_CAPTURE` 任一为 `1` 时，才向 `docs/ux/ux1e-drafts-preview`、`ux2a-message-preview`、`ux2b-body-preview`、`ux2c-room-preview` 导出预览 HTML（开启全部开关时为 9 个命名 HTML + 3 个 `index.html`，共 12 个）。本系列复跑未设导出开关，`git status --short docs/ux` 为空，后续提交仍需复核。
 5. `.test-tmp/` 与 `.DS_Store`（含 `src/.DS_Store`、`src/ui/.DS_Store`）已被 `.gitignore` 忽略；不得 `git add -A` 或 `git clean` 处理。
 6. 脏树高危操作禁令：禁止 reset、clean、stash、rebase、merge 或运行 `npm run build`；任何检查若造成 diff，保留首次失败日志并停止。
 
-## 6. 建议分批提交方案（仅提案，待负责人确认）
+## 6. 提交方案（原 3 批提案已撤回，现为原子提交提案，待负责人确认）
 
-按依赖顺序分 3 批，每批内**源码与生成产物同批**，全部批次提交后复跑统一命令块并核对最终树指纹：
+**原 3 批提案已撤回，未执行**：其把 `src/**` 与版本载体放在批次 1、把 `index.js`/`client.js`/`lib`/`ui` 生成产物放在批次 2，违反本节「源码与生成产物同批」要求，中间提交无法独立检出并通过版本/构建一致性检查。
 
-| 批次 | 文件范围 | 提交信息建议 | 提交前验证 |
-|---|---|---|---|
-| 批次 1：TS 源码与构建/版本载体 | `src/**`（85 个可提交文件）、`tsconfig.json`、`scripts/build-typescript.mjs`、`scripts/compose-client.mjs`、`scripts/build-client.mjs`、`package.json`、`package-lock.json` | `build(typescript): 迁移运行源码至 TypeScript 并同步 1.0.0 版本载体` | `npm run check:ts`、`npm run check:client-build`、`version-consistency` |
-| 批次 2：生成产物、运行模块与测试脚本 | `index.js`、`client.js`、`lib/*.mjs`（54 修改 + 2 新增）、`ui/**`（25 修改 + 3 新增）、其余 `scripts/*.mjs`（含 4 个新增测试与 `mesh-web.command`） | `feat(mesh): 提交 1.0.0 候选运行产物、工作台与回收报告` | 全量 `node --test`、`schema-check`、`panel-check`、`composer-compat-check`、`team:smoke` |
-| 批次 3：验收与设计文档 | `README.md`、`docs/development-workflow.md`、`docs/development-room-composer-compat.md`、4 个新增 `docs/acceptance-*.md` / `solution-design.md` / `work-center.md` | `docs: 补充 1.0.0 验收流程与方案设计` | `git diff --check`、链接核对；确认 `README.md` 旧计数是否在本批同步 |
+**现行提案**：在负责人确认后，**一次原子提交全部 204 个基线文件**（100 个已修改 + 104 个未跟踪可提交文件，含第 3 轮 README 定向编辑与全部源码、生成产物、版本载体、测试与文档），不拆批、不打散源码与产物。精确内容以 [204 文件清单](round-04-baseline-files-2026-12-22.tsv) 为准：
 
-**前置条件**：负责人确认分批边界与提交顺序；确认前 lead 不 `git add`/`git commit` 任何基线文件。若负责人要求单批提交全部 120 条，也须以本清单为文件清单并在提交后复跑统一命令块。
+- 清单文件 SHA-256：`9839cf9a0a986eb177e911b4365140a1400f6249984e4cd05a2ca838cf6417f7`
+- 校验方式：逐行比对 `路径<TAB>SHA256` 与磁盘文件内容；提交后须在候选代码 SHA 上用独立临时 `DSH_HOME` 重跑 [统一验证记录](../verification-record.md) 第三节命令块（933/933、315/315、82/82、18/18、team:smoke 3 行，全部 exit 0），真机项继续 `NOT RUN`。
+
+**门禁**：按 [开发协作规范](../development-workflow.md)「未确认前不得开始交接批次」，负责人确认前 lead 不 `git add`/`git commit` 任何基线文件；本清单与确认问题详见 [第 4 轮交接](round-04-summary-handoff-2026-12-22.md)。
 
 ## 7. 保留性声明
 
@@ -105,5 +104,6 @@
 - 验证提交 SHA：`a14f06ff4e6b691e14c6a8c9ae0323235fa4d5aa`（`docs: 冻结 1.0.0 候选基线清单与第 2 轮交接`；仅提交本清单与第 2 轮总结交接文档，基线 120 条未提交）。
 - 复跑时间与临时宿主：2026-12-22T22:46:49+0800，`TMPHOME=/tmp/dsh-mesh-verify-postcommit-8i8yGu`；第五节命令全部 exit 0：`check:ts` 0、`check:client-build` 0、`version-consistency` 2/2、全量 `node --test` 933/933（13026.428ms）、`schema-check` 82/82、`panel-check` 315/315、`team:smoke` 3 行、`team-m6-schedule` 18/18、`git diff --check` 0。
 - 复跑时工作树：`git status --porcelain` 120 条（100 M + 20 ??），`git diff --stat` `100 files changed, 34586 insertions(+), 26063 deletions(-)`，`git diff | shasum -a 256` = `66b42bfb16f6b88de60faaceef413cf1cb1409eb641f9d1a07b3a05954c29e2a`，`git status --short docs/ux` 空；与冻结基线指纹完全一致。
+- 历史记录说明：本节的 `TMPHOME=...8i8yGu` 与 [第 2 轮总结交接](round-02-summary-handoff-2026-12-22.md) 第 6 节所记 `...uDdmQa` 存在差异（后者也出现于第 2 轮提交前复跑）；该冲突**未核实**，按原始记录保留，不静默覆盖或猜测。两次复跑的退出码、计数与树指纹一致。
 
 本节补录为纯文档追加，不改变任何源码、脚本或生成产物。

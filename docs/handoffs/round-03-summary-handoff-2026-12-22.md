@@ -9,7 +9,7 @@
   - `README.md`「验证」小节定向更新（**留在工作树，不提交**，属基线 100 M 之一，待负责人确认分批方案后提交）：新增「统一验证入口」命令块与计数（933/315/82/18、check:ts、check:client-build、version-consistency 2/2、composer-compat、team:smoke 3 行），将 `panel-check.mjs` 注释由 287 改为 315，并在末尾追加指向 `docs/verification-record.md` 与 `docs/acceptance-100.md` 的真机边界说明。
   - `docs/handoffs/round-02-baseline-batch-manifest-2026-12-22.md:78`（§5.1 风险 1）追加一句说明第 3 轮已对齐与对应交接文档。
   - `docs/handoffs/round-03-summary-handoff-2026-12-22.md`（新增：本总结与交接）。
-- **评审结论**：待 Codex 独立复审；如提出修复项，按协作协议逐项修复至通过。
+- **评审结论**：第 3 轮原 Codex 角色复审结论为「通过」（未修改文件）；后续真实 Codex CLI 在第 4 轮复查中指出本节 `:29` diff 统计错误与 `:68` 章节引用不准，均已在第 4 轮修正，历史批准结论不补造、不篡改。
 
 ## 2. 提交信息
 
@@ -26,7 +26,7 @@
 |---|---|---|---|---|
 | 编辑前冻结基线 | 120 条（100 M + 20 ??） | `100 files changed, 34586 insertions(+), 26063 deletions(-)` | `66b42bfb16f6b88de60faaceef413cf1cb1409eb641f9d1a07b3a05954c29e2a` | 第 2 轮冻结基线 |
 | README 编辑后 | 120 条（100 M + 20 ??） | `100 files changed, 34607 insertions(+), 26065 deletions(-)` | `d8f663d9713a7010fb6c048e1f8c392930259ad18a05135a00a6823c671c2011` | 仅 `README.md`「验证」小节（+21 -2）：新增统一验证入口、panel 287→315、末尾真机边界链接；README 基线既有的头部/文档索引 diff 未动，排障与 M3 附件内容未动 |
-| 清单 §5.1 编辑后（提交前） | 121 条（101 M + 20 ??） | `101 files changed, 34607 insertions(+), 26064 deletions(-)` | `7fadcff93fc2ce6643fce26a8e1bdc4db4a890dc94efe189db193da4b4056509` | 追加清单 §5.1 一行更新（跟踪文件） |
+| 清单 §5.1 编辑后（提交前） | 121 条（101 M + 20 ??） | `101 files changed, 34608 insertions(+), 26066 deletions(-)` | `7fadcff93fc2ce6643fce26a8e1bdc4db4a890dc94efe189db193da4b4056509` | 追加清单 §5.1 一行更新（跟踪文件）；统计由 `git diff 722320e -- . ':!docs/handoffs/round-03-summary-handoff-2026-12-22.md'` 复核（第 4 轮修正初稿 `+34607 -26064` 的笔误） |
 | 提交本轮文档后 | 120 条（100 M + 20 ??） | `100 files changed, 34607 insertions(+), 26065 deletions(-)` | `d8f663d9713a7010fb6c048e1f8c392930259ad18a05135a00a6823c671c2011` | 清单 §5.1 与交接文档已提交，仅余 README 定向编辑 |
 
 **关键说明**：清单 §1 的历史冻结基线 `66b42bfb...` 原样保留，未改写；本轮 README 编辑造成的指纹漂移按上表留痕。计划第五节条件 4「120 条（100 M + 20 ??）」与条件 3「清单 §5.1 一行更新」并存时，通过先提交清单 §5.1 更新再在最终 SHA 复跑，同时满足两项判据。
@@ -63,9 +63,9 @@
 
 ## 7. 未解决问题与下一轮门禁
 
-- 基线 120 条（含本轮 README 定向编辑）仍未提交，等待负责人确认清单第 6 节分批方案。
+- 基线 120 条（含本轮 README 定向编辑）仍未提交，等待负责人确认第 4 轮 204 文件原子提交确认包。
 - 真实双机、真实浏览器、真实模型/Worker、R2 宿主后代进程退出证明与显式回收、M6 真机开关/断连恢复/重放均为 `NOT RUN`，见 [统一验证记录](../verification-record.md) 第五节与 [1.0.0 双机验收](../acceptance-100.md)。
-- 提交后复跑已完成并补录至本节：验证提交 `a5aad7df7676c2c0926bd761b5d21866257b6831`，2026-12-22T23:06:58+0800，`TMPHOME=/tmp/dsh-mesh-verify-postcommit-0Dc4JD`，第五节命令全部 exit 0（check:ts 0、check:client-build 0、version 2/2、composer-compat 0、rooms 54/54、notify 11/11、全量 933/933、schema 82/82、panel 315/315、team:smoke 3 行、team-m6-schedule 18/18、git diff --check 0）；`git status --porcelain` 120 条（100 M + 20 ??），`git diff | shasum -a 256` = `d8f663d9713a7010fb6c048e1f8c392930259ad18a05135a00a6823c671c2011`，`git status --short docs/ux` 空；补录本身为纯文档追加。
+- 提交后复跑已完成并补录至本节：验证提交 `a5aad7df7676c2c0926bd761b5d21866257b6831`，2026-12-22T23:06:58+0800，`TMPHOME=/tmp/dsh-mesh-verify-postcommit-0Dc4JD`，Codex 第 3 轮计划第五节命令全部 exit 0（check:ts 0、check:client-build 0、version 2/2、composer-compat 0、rooms 54/54、notify 11/11、全量 933/933、schema 82/82、panel 315/315、team:smoke 3 行、team-m6-schedule 18/18、git diff --check 0）；`git status --porcelain` 120 条（100 M + 20 ??），`git diff | shasum -a 256` = `d8f663d9713a7010fb6c048e1f8c392930259ad18a05135a00a6823c671c2011`，`git status --short docs/ux` 空；补录本身为纯文档追加。
 
 ## 8. 下一轮计划
 

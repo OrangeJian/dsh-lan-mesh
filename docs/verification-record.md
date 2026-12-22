@@ -22,10 +22,10 @@
 - 系统：macOS；Node.js `v24.24.0`，npm `11.21.3`。
 - 独立临时宿主：`TMPHOME=/tmp/dsh-mesh-verify-qfN2qk`（`mktemp -d /tmp/dsh-mesh-verify-XXXXXX`），仅用于隔离测试状态，不含密钥/令牌。
 - Composer 兼容基线：DSH `0.3.0-rc.4`，4 个 public client entry points，无 private-import 要求。
-- `scripts/panel-check.mjs` 是 DOM-free React hook 模拟与断言（315 项），**不是真实浏览器交互**；它会在 `docs/ux/ux1e-drafts-preview`、`ux2a-message-preview`、`ux2b-body-preview`、`ux2c-room-preview` 下重写 9 个预览 HTML（本次未造成跟踪文件 diff）。
+- `scripts/panel-check.mjs` 是 DOM-free React hook 模拟与断言（315 项），**不是真实浏览器交互**；默认断言模式不写文件，仅当 `MESH_ROOM_TABS_CAPTURE`、`MESH_BODY_CAPTURE`、`MESH_ROOM_CAPTURE`、`MESH_DRAFT_CAPTURE` 任一为 `1` 时，才向 `docs/ux/ux1e-drafts-preview`、`ux2a-message-preview`、`ux2b-body-preview`、`ux2c-room-preview` 导出预览 HTML（全部开启时为 9 个命名 HTML + 3 个 `index.html`，共 12 个）。本记录各轮复跑均未设导出开关，`git status --short docs/ux` 为空。
 - `npm run test:team:smoke`（`scripts/team-smoke.mjs`）使用两台 HTTP MeshNode + **stub model runtime** + 回环地址，**不是真实模型或物理双机验收**。
 - `node --test scripts/*.test.mjs` 全量 933 项为自动化/临时目录验证；Owner 路由等使用模拟宿主/真实 SDK 精确路由的本地测试，不代表真机部署。
-- `README.md`「验证」一节的旧计数（54/11/82/287）为历史数字；本记录及 `npm test` 实际结果优先。
+- `README.md`「验证」一节的旧计数（54/11/82/287）为**第 1 轮时点**的历史数字；本记录及 `npm test` 实际结果优先。第 3 轮已在工作树定向对齐 README「验证」小节（933/315/82/18 并链接本记录），但 README 仍属未提交基线文件，待负责人确认批次后提交。
 
 ## 三、统一命令块（可整段复跑）
 
@@ -89,3 +89,9 @@ git diff | shasum -a 256
 - 复跑时工作树：`git status --porcelain` 120 条（100 M + 20 ??，保留基线的未提交改动，未 reset/clean）；`git diff --stat` `100 files changed, 34586 insertions(+), 26063 deletions(-)`；`git diff | shasum -a 256` = `66b42bfb16f6b88de60faaceef413cf1cb1409eb641f9d1a07b3a05954c29e2a`；命令执行前后指纹一致，`git diff --check` 0。
 
 本节结果补录为纯文档追加，不改变任何源码、脚本或构建产物；任何真机项仍不得据此标记为通过。
+
+## 七、当前状态说明（第 4 轮补注）
+
+- **历史证据**：第四节与第六节的实测均针对 `2d362f0` 之上的 1.0.0 候选脏工作树（文档提交上的复跑），`git diff | shasum -a 256` 仅覆盖已跟踪文件，不覆盖未跟踪内容；完整 204 个基线文件的 SHA-256 清单见 [round-04-baseline-files-2026-12-22.tsv](handoffs/round-04-baseline-files-2026-12-22.tsv)（清单自身 SHA-256 `9839cf9a0a986eb177e911b4365140a1400f6249984e4cd05a2ca838cf6417f7`）。
+- **当前检查**：真实 Codex CLI 于第 4 轮对文档与只读构建检查做过独立复核；其严格只读沙箱禁止临时目录写入，故未能重跑 `schema-check`、`team-m6-schedule` 等需要写临时目录的用例，这属于复验环境限制，不构成业务回归失败，也不应记为这些用例的本次通过。
+- **未来发布验证**：`ROADMAP.md`「发布 SHA 复跑与真机验收仍待执行」指的是**候选代码进入正式发布提交之后**的验证；当前所有已完成的复跑均是在文档提交上对未提交候选代码的验证，不能替代发布 SHA 验证。全部真实双机、浏览器、模型/Worker、R2 后代进程退出证明与显式回收、M6 真机开关/断连恢复/重放继续 `NOT RUN`。
