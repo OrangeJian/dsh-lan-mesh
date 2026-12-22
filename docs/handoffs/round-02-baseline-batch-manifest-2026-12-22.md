@@ -102,7 +102,7 @@
 ## 8. 提交后复跑记录
 
 - 验证提交 SHA：`a14f06ff4e6b691e14c6a8c9ae0323235fa4d5aa`（`docs: 冻结 1.0.0 候选基线清单与第 2 轮交接`；仅提交本清单与第 2 轮总结交接文档，基线 120 条未提交）。
-- 复跑时间与临时宿主：2026-12-22T22:46:49+0800，`TMPHOME=/tmp/dsh-mesh-verify-postcommit-8i8yGu`；第五节命令全部 exit 0：`check:ts` 0、`check:client-build` 0、`version-consistency` 2/2、全量 `node --test` 933/933（13026.428ms）、`schema-check` 82/82、`panel-check` 315/315、`team:smoke` 3 行、`team-m6-schedule` 18/18、`git diff --check` 0。
+- 复跑时间与临时宿主：2026-12-22T22:46:49+0800，`TMPHOME=/tmp/dsh-mesh-verify-postcommit-8i8yGu`；Codex 第 2 轮计划第五节命令全部 exit 0：`check:ts` 0、`check:client-build` 0、`version-consistency` 2/2、全量 `node --test` 933/933（13026.428ms）、`schema-check` 82/82、`panel-check` 315/315、`team:smoke` 3 行、`team-m6-schedule` 18/18、`git diff --check` 0。
 - 复跑时工作树：`git status --porcelain` 120 条（100 M + 20 ??），`git diff --stat` `100 files changed, 34586 insertions(+), 26063 deletions(-)`，`git diff | shasum -a 256` = `66b42bfb16f6b88de60faaceef413cf1cb1409eb641f9d1a07b3a05954c29e2a`，`git status --short docs/ux` 空；与冻结基线指纹完全一致。
 - 历史记录说明：本节的 `TMPHOME=...8i8yGu` 与 [第 2 轮总结交接](round-02-summary-handoff-2026-12-22.md) 第 6 节所记 `...uDdmQa` 存在差异（后者也出现于第 2 轮提交前复跑）；该冲突**未核实**，按原始记录保留，不静默覆盖或猜测。两次复跑的退出码、计数与树指纹一致。
 

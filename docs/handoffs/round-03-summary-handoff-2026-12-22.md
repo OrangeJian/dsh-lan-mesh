@@ -9,7 +9,7 @@
   - `README.md`「验证」小节定向更新（**留在工作树，不提交**，属基线 100 M 之一，待负责人确认分批方案后提交）：新增「统一验证入口」命令块与计数（933/315/82/18、check:ts、check:client-build、version-consistency 2/2、composer-compat、team:smoke 3 行），将 `panel-check.mjs` 注释由 287 改为 315，并在末尾追加指向 `docs/verification-record.md` 与 `docs/acceptance-100.md` 的真机边界说明。
   - `docs/handoffs/round-02-baseline-batch-manifest-2026-12-22.md:78`（§5.1 风险 1）追加一句说明第 3 轮已对齐与对应交接文档。
   - `docs/handoffs/round-03-summary-handoff-2026-12-22.md`（新增：本总结与交接）。
-- **评审结论**：第 3 轮原 Codex 角色复审结论为「通过」（未修改文件）；后续真实 Codex CLI 在第 4 轮复查中指出本节 `:29` diff 统计错误与 `:68` 章节引用不准，均已在第 4 轮修正，历史批准结论不补造、不篡改。
+- **评审结论**：第 3 轮原 Codex 角色曾返回「通过」复审消息，但该结论未落盘归档、仓库内无可定位的原始验收记录，**标记为未核实**；真实 Codex CLI 在第 4 轮复查中指出本节 `:29` diff 统计错误与 `:68` 章节引用不准，已在本轮修正，不补造历史批准。
 
 ## 2. 提交信息
 
@@ -26,7 +26,7 @@
 |---|---|---|---|---|
 | 编辑前冻结基线 | 120 条（100 M + 20 ??） | `100 files changed, 34586 insertions(+), 26063 deletions(-)` | `66b42bfb16f6b88de60faaceef413cf1cb1409eb641f9d1a07b3a05954c29e2a` | 第 2 轮冻结基线 |
 | README 编辑后 | 120 条（100 M + 20 ??） | `100 files changed, 34607 insertions(+), 26065 deletions(-)` | `d8f663d9713a7010fb6c048e1f8c392930259ad18a05135a00a6823c671c2011` | 仅 `README.md`「验证」小节（+21 -2）：新增统一验证入口、panel 287→315、末尾真机边界链接；README 基线既有的头部/文档索引 diff 未动，排障与 M3 附件内容未动 |
-| 清单 §5.1 编辑后（提交前） | 121 条（101 M + 20 ??） | `101 files changed, 34608 insertions(+), 26066 deletions(-)` | `7fadcff93fc2ce6643fce26a8e1bdc4db4a890dc94efe189db193da4b4056509` | 追加清单 §5.1 一行更新（跟踪文件）；统计由 `git diff 722320e -- . ':!docs/handoffs/round-03-summary-handoff-2026-12-22.md'` 复核（第 4 轮修正初稿 `+34607 -26064` 的笔误） |
+| 清单 §5.1 编辑后（提交前） | 121 条（101 M + 20 ??） | `101 files changed, 34608 insertions(+), 26066 deletions(-)` | `7fadcff93fc2ce6643fce26a8e1bdc4db4a890dc94efe189db193da4b4056509` | 追加清单 §5.1 一行更新（跟踪文件）；该统计为 **2026-12-22T23:06:20+0800 历史时点实测**（当时 `git diff 722320e -- . ':!docs/handoffs/round-03-summary-handoff-2026-12-22.md'`），第 4 轮修正了初稿 `+34607 -26064` 的笔误。当前工作树已叠加第 4 轮文档改动，直接重跑会包含后续改动；如需复核**固定历史输入**，应基于 `722320e` 检出独立临时副本，恢复 [204 文件清单](round-04-baseline-files-2026-12-22.tsv) 对应的全部基线内容（100 个已修改 + 104 个未跟踪可提交文件，含第 3 轮 README 定向编辑），再叠加**第 3 轮时点版本**的清单 §5.1 一行更新（不含第 4 轮对清单与其他文档的改动），用相同 `git diff` 命令比对；真实 Codex CLI 第 4 轮已通过纯内存重建验证得到 `101 files changed, 34608 insertions(+), 26066 deletions(-)` 与指纹 `7fadcff9…`。 |
 | 提交本轮文档后 | 120 条（100 M + 20 ??） | `100 files changed, 34607 insertions(+), 26065 deletions(-)` | `d8f663d9713a7010fb6c048e1f8c392930259ad18a05135a00a6823c671c2011` | 清单 §5.1 与交接文档已提交，仅余 README 定向编辑 |
 
 **关键说明**：清单 §1 的历史冻结基线 `66b42bfb...` 原样保留，未改写；本轮 README 编辑造成的指纹漂移按上表留痕。计划第五节条件 4「120 条（100 M + 20 ??）」与条件 3「清单 §5.1 一行更新」并存时，通过先提交清单 §5.1 更新再在最终 SHA 复跑，同时满足两项判据。
@@ -54,7 +54,7 @@
 ## 5. 异常场景与处理
 
 - **计划判据张力（已说明并处理）**：清单 §5.1 属已提交跟踪文件，编辑后 `git status` 临时为 121 条（101 M + 20 ??）；按提交边界先提交清单 §5.1 与本交接文档，再在最终 SHA 复跑，使最终树恢复 120 条（100 M + 20 ??）且指纹稳定为 `d8f663d9...`。未改写清单 §1 历史基线。
-- 无代码缺陷、无构建失败、无测试失败；`panel-check.mjs` 副作用未造成 `docs/ux` diff。
+- 无代码缺陷、无构建失败、无测试失败；`panel-check.mjs` 默认断言模式不写文件（未设 `MESH_*_CAPTURE` 导出开关），`git status --short docs/ux` 为空。
 
 ## 6. 设计差异与部署要求
 

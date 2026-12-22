@@ -15,7 +15,7 @@
 | `git diff --check` | 退出码 0 |
 | 版本载体 | `package.json:3`、`package-lock.json:3,9`、`src/client.ts:4`、`client.js:5` 均为 `1.0.0`；`scripts/version-consistency.test.mjs` 2/2 通过 |
 
-**SHA 语义警告**：本记录对应 HEAD `2d362f094aa85b0d8b4608dcf3ad1288b30c2d07` 的**脏工作树**，SHA 单独不足以唯一标识磁盘内容；上述 `git diff` SHA-256 与 122 条状态共同界定最终交付基线。禁止 reset、clean、stash、rebase、merge 或丢弃任何未提交改动。首轮自动化命令执行期基线为 121 条状态（101 M + 20 ??）、`git diff` SHA-256 `b50509bd5b6bfdfbed4e93d1142964b21fdf8f09672587f4e9d51d6c302cd6d7`（`+34592 -26065`），命令执行前后完全一致，`panel-check.mjs` 预览 HTML 副作用未产生额外 diff；`ROADMAP.md:20` 统一验证记录链接追加发生在命令之后，属纯文档改动，不影响测试与生成产物，Codex 已在最终基线 `9237abae...` 状态下独立复跑同一命令块且全部 exit 0。
+**SHA 语义警告**：本记录对应 HEAD `2d362f094aa85b0d8b4608dcf3ad1288b30c2d07` 的**脏工作树**，SHA 单独不足以唯一标识磁盘内容；上述 `git diff` SHA-256 与 122 条状态共同界定最终交付基线。禁止 reset、clean、stash、rebase、merge 或丢弃任何未提交改动。首轮自动化命令执行期基线为 121 条状态（101 M + 20 ??）、`git diff` SHA-256 `b50509bd5b6bfdfbed4e93d1142964b21fdf8f09672587f4e9d51d6c302cd6d7`（`+34592 -26065`），命令执行前后完全一致，`panel-check.mjs` 默认断言模式不写文件（未设 `MESH_*_CAPTURE` 导出开关，`git status --short docs/ux` 为空）；`ROADMAP.md:20` 统一验证记录链接追加发生在命令之后，属纯文档改动，不影响测试与生成产物，Codex 已在最终基线 `9237abae...` 状态下独立复跑同一命令块且全部 exit 0。
 
 ## 二、环境与限制
 

@@ -12,6 +12,7 @@
 ## 2. 提交信息
 
 - 基线 SHA：`d51a2d7a1ef8091dd51f42991ae5b9d002826b85`（分支 `codex/ux-workbench`）
+- 本轮被验证提交 SHA：`b29df79dd97b9bb74708eed6c5fed0f7fe40c85c`（`docs: 修正前三轮文档偏差并建立 204 文件原子提交确认包`；仅提交下列 8 个文档）。真实 Codex CLI 在本提交上完成独立复查，提出 5 项文档证据/引用修复；本文件的补录修改属于其后的文档修订提交，**不与被验证提交混同**（修订提交 SHA 待提交后补录）。
 - 版本：`1.0.0`（`package.json`、`package-lock.json`、`src/client.ts`、`client.js` 四载体一致；纯文档轮次按 [开发协作规范](../development-workflow.md) 不升版本）
 - 本轮变更共 **8 个文档文件**（6 修改 + 2 新增，均在 `docs/handoffs/` 与 `docs/verification-record.md`、`ROADMAP.md` 范围内）：
   1. `docs/handoffs/round-04-baseline-files-2026-12-22.tsv`（新增：204 行 `路径<TAB>SHA256`，清单自身 SHA-256 `9839cf9a0a986eb177e911b4365140a1400f6249984e4cd05a2ca838cf6417f7`）
@@ -55,6 +56,21 @@
 | `git status --short docs/ux` | 0 | 空 |
 | 本地 Markdown 链接检查 | 0 | `broken local file links: 0` |
 
+### 5.1 提交后复跑（在 `b29df79` 上，2026-12-22T23:14:35+0800）
+
+| 命令 | 退出码 | 关键输出 |
+|---|---|---|
+| 204 文件内容校验 | 0 | `baseline content: 204/204 unchanged` |
+| `npm run check:ts` | 0 | 无输出 |
+| `npm run check:client-build` | 0 | `client UI blocks match source` |
+| `node --test scripts/version-consistency.test.mjs` | 0 | 2/2 pass，fail 0 |
+| `node scripts/composer-compat-check.mjs` | 0 | `PASS composer compatibility: DSH 0.3.0-rc.4, 4 public client entry points; no private-import requirement` |
+| `git diff --check` | 0 | 无空白错误 |
+| `git diff --cached --exit-code` | 0 | 暂存区空 |
+| `git status --short docs/ux` | 0 | 空 |
+
+提交后树状态恢复为 120 条（100 M + 20 ??），`git diff --stat` `100 files changed, 34607 insertions(+), 26065 deletions(-)`，`git diff | shasum -a 256` = `d8f663d9713a7010fb6c048e1f8c392930259ad18a05135a00a6823c671c2011`；TSV 自身 SHA-256 仍为 `9839cf9a0a986eb177e911b4365140a1400f6249984e4cd05a2ca838cf6417f7`。
+
 本轮为文档与提交准备验收，**未重跑**会写临时目录的全量 933、schema 82、panel 315、team:smoke、M6 18 等用例；真实 Codex CLI 独立复查中其只读沙箱禁止临时目录写入，导致 `schema-check`/`team-m6-schedule` 无法完成，属复验环境限制而非业务回归失败。负责人批准并完成基线原子提交后，须在实际候选代码 SHA 上用独立临时 `DSH_HOME` 重跑 [统一验证记录](../verification-record.md) 第三节命令块。
 
 ## 6. 异常场景与处理（真实 Codex CLI 复查问题闭环）
@@ -64,7 +80,7 @@
 | 第 4 轮计划 / 复查 1 | 清单 §6 原 3 批提案拆开源码与产物，违反自身「源码与产物同批」要求 | 原提案标记「已撤回，未执行」，改为 204 文件一次原子提交提案 |
 | 第 4 轮计划 / 复查 2 | `git diff` 指纹不覆盖 104 个未跟踪文件，120 条状态不足以唯一界定候选源码 | 新增 204 文件 SHA-256 TSV（自身 SHA `9839cf9a...`），逐行校验 204/204 |
 | 第 4 轮计划 / 复查 3 | 清单 5 处 `../../` 失效链接 | 改为 `../`（清单 `:18`、`:49`、`:64`、`:74` 两处） |
-| 复查 4 | 第 3 轮交接 §1 仍写「待 Codex 独立复审」 | 如实记录原 Codex 角色复审通过及真实 Codex CLI 第 4 轮指出的统计/引用问题，不补造历史批准 |
+| 复查 4 | 第 3 轮交接 §1 仍写「待 Codex 独立复审」 | 第 3 轮交接 `:12` 已改为「原 Codex 角色复审消息未落盘归档、仓库内无可定位原始验收记录，标为未核实」；真实 Codex CLI 第 4 轮指出的统计/引用问题已修正，不补造历史批准 |
 | 复查 5 | 清单 §8 `TMPHOME=...8i8yGu` 与第 2 轮总结 §6 `...uDdmQa` 冲突 | 保留原文并在清单 §8、第 2 轮交接 §6 标注「未核实」，不静默覆盖 |
 | 复查 6 / 7 | 统一验证记录 README 旧计数时点、ROADMAP「发布 SHA 复跑」语义、多轮「第五节命令」与章节引用不准 | 明确第 1 轮时点事实、区分文档提交复跑与未来发布 SHA 复跑、限定「Codex 第 N 轮计划第五节」并修正章节号 |
 | 复查 3（第 3 轮） | 第 3 轮交接 `:29` 将 `7fadcff9` 统计写成 `+34607 -26064` | 更正为 `101 files changed, 34608 insertions(+), 26066 deletions(-)`，指纹保留 |
@@ -85,4 +101,4 @@
 
 ## 9. 下一轮计划
 
-按协作协议，本轮提交并补录提交后复跑结果后，向真实 Codex CLI 索取第 5 轮计划与方案（或等待负责人对原子提交确认包的决定）。
+按协作协议，上述 5 项真实 Codex CLI 复查问题已逐项修正；若 Codex CLI 可用，由其复审确认后再进入第 5 轮计划（或等待负责人对原子提交确认包的决定）。若 Codex CLI 额度耗尽，按负责人指示暂停自证收尾，不自行宣布验收通过。

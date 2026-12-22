@@ -17,7 +17,7 @@
   - `docs/handoffs/round-02-baseline-batch-manifest-2026-12-22.md`（新增）
   - `docs/handoffs/round-02-summary-handoff-2026-12-22.md`（新增：本总结与交接）
 - **未触碰**：`ROADMAP.md`、`docs/verification-record.md`、`README.md`、任何 `src/**`/`lib/**`/`ui/**`/`scripts/**`/`package*.json`；未运行 `npm run build`，未执行 `git add`/`git commit` 基线文件；源码与生成产物 0 改动。
-- **提交后树指纹补录**：见 `docs/handoffs/round-02-baseline-batch-manifest-2026-12-22.md` 第 8 节与本节第 6 节。
+- **提交后树指纹补录**：见 `docs/handoffs/round-02-baseline-batch-manifest-2026-12-22.md` 第 8 节与本文第 6 节。
 
 ## 3. 命令与实测结果
 
@@ -42,7 +42,7 @@
 ## 4. 异常场景与处理
 
 - **评审问题 1–3（已修复）**：清单初稿 `:45` 把 `git ls-files --others --exclude-standard` 展开数写成 104（实际含本清单为 105，基线 20 条展开为 104）、把 `ui/` 26 个 `.mjs` 拆成 25 修改 + 1 新增（实际 24 修改 + 2 新增：`ui/models/work-center.mjs`、`ui/shell/work-center.mjs`；`.css` 11 个中 1 修改 + 1 新增 + 9 未改），`:56` 把 `src/ui/**/*.mts` 写成 24 个（实际 26 个，与 56 个 `src/lib/*.mts` 合计 82）。按 Codex 实测数据逐项修正，未改代码/产物/版本号；Codex 简短复审通过。
-- 无构建失败、无测试失败；`panel-check.mjs` 副作用未造成 `docs/ux` diff。
+- 无构建失败、无测试失败；`panel-check.mjs` 默认断言模式不写文件（未设 `MESH_*_CAPTURE` 导出开关），`git status --short docs/ux` 为空。
 
 ## 5. 设计差异与部署要求
 
