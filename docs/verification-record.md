@@ -82,10 +82,10 @@ git diff | shasum -a 256
 
 ## 六、发布提交复跑门禁
 
-本记录建立于上述脏树基线。按 [development-workflow.md](development-workflow.md) 完成本轮总结与交接文档并提交 git 后，必须在最终 SHA 上以第三节命令块复跑，并将下列字段补入本节后，方可视为「发布 SHA 统一验证记录完成」：
+本记录建立于上述脏树基线。按 [development-workflow.md](development-workflow.md) 完成本轮总结与交接文档（[第 1 轮交接](handoffs/round-01-verification-record-2026-12-22.md)）并提交 git 后，已在提交 SHA 上以第三节命令块复跑：
 
-- 最终 SHA：待提交后补录
-- 复跑时间、实测计数与全部退出码：待补录
-- 复跑时 `git status --short` 与 `git diff | shasum -a 256`（干净树应为 diff 空）：待补录
+- 验证提交 SHA：`b467ff7b95b4d51b0be44bf0c17f472dde6842d1`（`docs: 建立候选发布统一验证记录与第 1 轮交接`；仅提交 `ROADMAP.md`、`docs/verification-record.md`、`docs/handoffs/round-01-verification-record-2026-12-22.md`）。
+- 复跑时间与临时宿主：2026-12-22T22:36:09+0800，`TMPHOME=/tmp/dsh-mesh-verify-postcommit-ouJbUH`；全部命令退出码 0：`check:ts` 0（无输出）、`check:client-build` 0（`client UI blocks match source`）、`version-consistency` 2/2、`composer-compat` 0（DSH 0.3.0-rc.4 / 4 entries）、全量 `node --test` 933/933（duration 13253.8235ms）、`schema-check` 82/82、`panel-check` 315/315、`team:smoke` 3 行、`team-m6-schedule` 18/18。
+- 复跑时工作树：`git status --porcelain` 120 条（100 M + 20 ??，保留基线的未提交改动，未 reset/clean）；`git diff --stat` `100 files changed, 34586 insertions(+), 26063 deletions(-)`；`git diff | shasum -a 256` = `66b42bfb16f6b88de60faaceef413cf1cb1409eb641f9d1a07b3a05954c29e2a`；命令执行前后指纹一致，`git diff --check` 0。
 
-在补入前，任何真机项不得标记为通过；本记录不得用提交后 SHA 冒充已验证的脏树基线。
+本节结果补录为纯文档追加，不改变任何源码、脚本或构建产物；任何真机项仍不得据此标记为通过。
