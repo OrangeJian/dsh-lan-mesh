@@ -1,0 +1,91 @@
+# 统一验证记录（候选发布 P0）
+
+> 本记录用于把同一树状态下的全量自动化验证、构建一致性、面板、schema、Team HTTP smoke 与环境限制逐条钉死，作为后续批次回归的基线。自动化通过不等于真实双机/真机验收；真机项状态见文末「验证边界」与 [双机验收](acceptance-100.md)。
+
+## 一、批次标识
+
+| 项 | 实测值 |
+|---|---|
+| 记录时间 | 2026-12-22T22:29:57+0800 起，22:30:24+0800 完成 |
+| `git rev-parse HEAD` | `2d362f094aa85b0d8b4608dcf3ad1288b30c2d07` |
+| 分支 | `codex/ux-workbench` |
+| `git status --porcelain` | 122 条：101 M + 21 ??（严重未提交工作树，含本记录） |
+| `git diff --stat` | `101 files changed, 34593 insertions(+), 26066 deletions(-)` |
+| `git diff \| shasum -a 256` | `9237abae05f5b9f5f6541b0a789ced53f31c8d530ca8125b922a2eb9bbb6fd05` |
+| `git diff --check` | 退出码 0 |
+| 版本载体 | `package.json:3`、`package-lock.json:3,9`、`src/client.ts:4`、`client.js:5` 均为 `1.0.0`；`scripts/version-consistency.test.mjs` 2/2 通过 |
+
+**SHA 语义警告**：本记录对应 HEAD `2d362f094aa85b0d8b4608dcf3ad1288b30c2d07` 的**脏工作树**，SHA 单独不足以唯一标识磁盘内容；上述 `git diff` SHA-256 与 122 条状态共同界定最终交付基线。禁止 reset、clean、stash、rebase、merge 或丢弃任何未提交改动。首轮自动化命令执行期基线为 121 条状态（101 M + 20 ??）、`git diff` SHA-256 `b50509bd5b6bfdfbed4e93d1142964b21fdf8f09672587f4e9d51d6c302cd6d7`（`+34592 -26065`），命令执行前后完全一致，`panel-check.mjs` 预览 HTML 副作用未产生额外 diff；`ROADMAP.md:20` 统一验证记录链接追加发生在命令之后，属纯文档改动，不影响测试与生成产物，Codex 已在最终基线 `9237abae...` 状态下独立复跑同一命令块且全部 exit 0。
+
+## 二、环境与限制
+
+- 系统：macOS；Node.js `v24.24.0`，npm `11.21.3`。
+- 独立临时宿主：`TMPHOME=/tmp/dsh-mesh-verify-qfN2qk`（`mktemp -d /tmp/dsh-mesh-verify-XXXXXX`），仅用于隔离测试状态，不含密钥/令牌。
+- Composer 兼容基线：DSH `0.3.0-rc.4`，4 个 public client entry points，无 private-import 要求。
+- `scripts/panel-check.mjs` 是 DOM-free React hook 模拟与断言（315 项），**不是真实浏览器交互**；它会在 `docs/ux/ux1e-drafts-preview`、`ux2a-message-preview`、`ux2b-body-preview`、`ux2c-room-preview` 下重写 9 个预览 HTML（本次未造成跟踪文件 diff）。
+- `npm run test:team:smoke`（`scripts/team-smoke.mjs`）使用两台 HTTP MeshNode + **stub model runtime** + 回环地址，**不是真实模型或物理双机验收**。
+- `node --test scripts/*.test.mjs` 全量 933 项为自动化/临时目录验证；Owner 路由等使用模拟宿主/真实 SDK 精确路由的本地测试，不代表真机部署。
+- `README.md`「验证」一节的旧计数（54/11/82/287）为历史数字；本记录及 `npm test` 实际结果优先。
+
+## 三、统一命令块（可整段复跑）
+
+```bash
+npm run check:ts
+npm run check:client-build
+node --test scripts/version-consistency.test.mjs
+node scripts/composer-compat-check.mjs
+TMPHOME=$(mktemp -d /tmp/dsh-mesh-verify-XXXXXX)
+DSH_HOME="$TMPHOME" node --test --test-concurrency=4 --test-force-exit scripts/*.test.mjs
+DSH_HOME="$TMPHOME" node scripts/schema-check.mjs
+DSH_HOME="$TMPHOME" node scripts/panel-check.mjs
+DSH_HOME="$TMPHOME" npm run test:team:smoke
+DSH_HOME="$TMPHOME" node --test scripts/team-m6-schedule.test.mjs
+git status --short
+git diff | shasum -a 256
+```
+
+## 四、实测结果
+
+| 命令 | 退出码 | 关键输出 / 计数 |
+|---|---|---|
+| `npm run check:ts` | 0 | 无输出（TS 生成产物同步） |
+| `npm run check:client-build` | 0 | `client UI blocks match source` |
+| `node --test scripts/version-consistency.test.mjs` | 0 | `tests 2` / `pass 2` / `fail 0` |
+| `node scripts/composer-compat-check.mjs` | 0 | `PASS composer compatibility: DSH 0.3.0-rc.4, 4 public client entry points; no private-import requirement` |
+| `DSH_HOME="$TMPHOME" node --test --test-concurrency=4 --test-force-exit scripts/*.test.mjs` | 0 | `tests 933` / `pass 933` / `fail 0` / `skipped 0`，`duration_ms 12707.301125` |
+| `DSH_HOME="$TMPHOME" node scripts/schema-check.mjs` | 0 | `schema check ok — 82/82` |
+| `DSH_HOME="$TMPHOME" node scripts/panel-check.mjs` | 0 | `panel check: 315/315 assertions passed`、`panel check ok` |
+| `DSH_HOME="$TMPHOME" npm run test:team:smoke` | 0 | 3 行：`two Worker sessions woke once each; both results persisted for review.` / `pinned results survived transfer, worker input and delivery audit.` / `revoked local authorization prevents execution.` |
+| `DSH_HOME="$TMPHOME" node --test scripts/team-m6-schedule.test.mjs` | 0 | `tests 18` / `pass 18` / `fail 0` |
+| `git status --short` / `git diff \| shasum -a 256` | — | 命令执行期与基线一致（101 M + 20 ??，`b50509bd...`）；最终交付树为 101 M + 21 ??，`9237abae...`（差异仅来自本记录与 `ROADMAP.md:20` 的文档改动） |
+
+### 规格绑定回归单列（ROADMAP P0 ①）
+
+`scripts/team-m6-schedule.test.mjs` 18/18 通过，其中：
+
+- `regression A`（`:327-388`）：同一 `taskId` 已重新批准 v2 规格后，title/detail/dependsOn 三种 v2 变更均不得派发 v1 规格，入队前以 `TASK_SPEC_CONFLICT` 明确拒绝且零新增 execution。
+- `regression B`（`:390-447`）：v2 拒绝后既有 v1 executions、descriptors 与已接受 review 保持不变，零新增派单。
+
+保护已实现并通过，无需本轮修改代码。
+
+## 五、验证边界（自动化通过 vs NOT RUN）
+
+| 项 | 状态 | 依据 |
+|---|---|---|
+| 全量自动化测试、版本/TS/客户端构建一致性、schema、面板模拟、Team HTTP stub smoke、M6 规格绑定回归 | 自动化通过 | 第四节实测，退出码全 0 |
+| 真实 DSH 真机与物理双机发现/白名单/双向验证 | `NOT RUN` | [acceptance-100.md](acceptance-100.md):12-21 全为「待验」 |
+| 真实浏览器交互、窄屏与中文输入法验收 | `NOT RUN` | `panel-check.mjs` 为 DOM-free 模拟；[solution-design.md](solution-design.md):71 |
+| 真实模型与远端 Worker 多机派单（M6 生产启用） | `NOT RUN` | [m6-candidate-scope.md](architecture/m6-candidate-scope.md):28；Team HTTP smoke 用 stub model |
+| 宿主后代进程退出证明与 R2 显式回收 | `NOT RUN` | 生产宿主缺确认后代进程退出的后端，现有回收入口 fail closed；[codebuddy-handoff.md](architecture/codebuddy-handoff.md):22 |
+| M6 真机开关、断连恢复与重放、撤权 | `NOT RUN` | [ROADMAP.md](../ROADMAP.md):21，P1 未启动 |
+| 大规模历史消息内存/启动时间压测 | `NOT RUN` | [acceptance-100.md](acceptance-100.md):37、[work-center.md](work-center.md):13 |
+
+## 六、发布提交复跑门禁
+
+本记录建立于上述脏树基线。按 [development-workflow.md](development-workflow.md) 完成本轮总结与交接文档并提交 git 后，必须在最终 SHA 上以第三节命令块复跑，并将下列字段补入本节后，方可视为「发布 SHA 统一验证记录完成」：
+
+- 最终 SHA：待提交后补录
+- 复跑时间、实测计数与全部退出码：待补录
+- 复跑时 `git status --short` 与 `git diff | shasum -a 256`（干净树应为 diff 空）：待补录
+
+在补入前，任何真机项不得标记为通过；本记录不得用提交后 SHA 冒充已验证的脏树基线。
