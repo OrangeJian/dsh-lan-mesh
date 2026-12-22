@@ -75,7 +75,7 @@
 
 ## 5. 异常与风险清单
 
-1. `README.md:194-201` 验证命令与计数（54/11/82/287）为历史口径，与当前 933/315/82 不一致；本轮按计划未改，统一口径以 `docs/verification-record.md` 为准，留待后续轮次对齐。
+1. `README.md:194-201` 验证命令与计数（54/11/82/287）为历史口径，与当前 933/315/82 不一致；本轮按计划未改，统一口径以 `docs/verification-record.md` 为准，留待后续轮次对齐。（第 3 轮已对齐 README「验证」小节为 933/315/82/18 并链接统一验证记录，详见 `docs/handoffs/round-03-summary-handoff-2026-12-22.md`；README 仍在工作树，待负责人确认批次后提交。）
 2. `docs/acceptance-100.md:12-21` 双机验收表仍为「待验」；0.9/1.0 只在本地两个 HTTP 节点/回环地址模拟重启，真实局域网广播、浏览器交互与模型未实测。
 3. R2 生产宿主缺确认后代进程退出的后端（`lib/host-stop-evidence.mjs:18-27`、`docs/architecture/codebuddy-handoff.md:22`），现有回收入口 fail closed；M6 生产多机派单仍 `NOT RUN`（`docs/architecture/m6-candidate-scope.md:28`）。
 4. `scripts/panel-check.mjs` 会重写 `docs/ux/ux1e-drafts-preview`、`ux2a-message-preview`、`ux2b-body-preview`、`ux2c-room-preview` 下 9 个预览 HTML；复跑后 `git status --short docs/ux` 为空，未产生额外 diff，但后续提交仍需复核。
