@@ -65,7 +65,7 @@
 
 - 基线 120 条（含本轮 README 定向编辑）仍未提交，等待负责人确认清单第 6 节分批方案。
 - 真实双机、真实浏览器、真实模型/Worker、R2 宿主后代进程退出证明与显式回收、M6 真机开关/断连恢复/重放均为 `NOT RUN`，见 [统一验证记录](../verification-record.md) 第五节与 [1.0.0 双机验收](../acceptance-100.md)。
-- 提交后须在最终 SHA 复跑计划第五节命令块并把指纹补录到本节（见后续补录提交）。
+- 提交后复跑已完成并补录至本节：验证提交 `a5aad7df7676c2c0926bd761b5d21866257b6831`，2026-12-22T23:06:58+0800，`TMPHOME=/tmp/dsh-mesh-verify-postcommit-0Dc4JD`，第五节命令全部 exit 0（check:ts 0、check:client-build 0、version 2/2、composer-compat 0、rooms 54/54、notify 11/11、全量 933/933、schema 82/82、panel 315/315、team:smoke 3 行、team-m6-schedule 18/18、git diff --check 0）；`git status --porcelain` 120 条（100 M + 20 ??），`git diff | shasum -a 256` = `d8f663d9713a7010fb6c048e1f8c392930259ad18a05135a00a6823c671c2011`，`git status --short docs/ux` 空；补录本身为纯文档追加。
 
 ## 8. 下一轮计划
 
