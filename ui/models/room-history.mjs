@@ -1,11 +1,25 @@
-/** Local display cache: exact origin + message ID, order unchanged, newer metadata wins. */
-export function mergeRoomTranscript(earlier,current) {
- const result=[],positions=new Map();
- for(const message of [...(Array.isArray(earlier)?earlier:[]),...(Array.isArray(current)?current:[])]){
-  const node=message?.from?.nodeId,id=message?.id;
-  const key=typeof node==='string'&&typeof id==='string'?JSON.stringify([node,id]):null;
-  if(key!==null&&positions.has(key))result[positions.get(key)]=message;
-  else{if(key!==null)positions.set(key,result.length);result.push(message);}
- }
- return result;
+// Generated from src/ui/models/room-history.mts by scripts/build-typescript.mjs
+/** Keep the position of the first occurrence and the newest metadata. */
+export function mergeRoomTranscript(earlier, current) {
+    const result = [];
+    const positions = new Map();
+    for (const batch of [earlier, current]) {
+        if (!Array.isArray(batch))
+            continue;
+        for (const message of batch) {
+            const node = message?.from?.nodeId;
+            const id = message?.id;
+            if (typeof node === 'string' && typeof id === 'string') {
+                const key = JSON.stringify([node, id]);
+                const index = positions.get(key);
+                if (index !== undefined) {
+                    result[index] = message;
+                    continue;
+                }
+                positions.set(key, result.length);
+            }
+            result.push(message);
+        }
+    }
+    return result;
 }

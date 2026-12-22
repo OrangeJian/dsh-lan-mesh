@@ -43,7 +43,7 @@ const unprovenSource = () => ({
 });
 
 async function makeContext(label) {
-  const dir = await fs.mkdtemp(join(tmpdir(), `host-reclaim-${label}-`));
+  const dir = await fs.mkdtemp(join(await fs.realpath(tmpdir()), `host-reclaim-${label}-`));
   const repo = join(dir, 'source');
   const resourcesRoot = join(dir, 'resources');
   const hooks = join(dir, 'hooks');

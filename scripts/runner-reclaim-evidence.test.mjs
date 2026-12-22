@@ -70,7 +70,7 @@ function stopProof(overrides = {}) {
 }
 
 async function makeLedger(label, entry = baseEntry()) {
-  const dir = await fs.mkdtemp(join(tmpdir(), `r2-evidence-${label}-`));
+  const dir = await fs.mkdtemp(join(await fs.realpath(tmpdir()), `r2-evidence-${label}-`));
   const ledgerFile = join(dir, 'team.json');
   await fs.writeFile(ledgerFile, JSON.stringify({ version: 1, workerExecutions: { [EXECUTION]: entry } }));
   return { dir, ledgerFile, cleanup: () => removeDir(dir) };
@@ -327,7 +327,7 @@ test('refuses incomplete configuration, including the old observation-only shape
 // ------------------------------------------------------------ integration ---
 
 async function makeWorkspaceContext(label, { liveAgents = [], archived = [SESSION], stopProofSource } = {}) {
-  const dir = await fs.mkdtemp(join(tmpdir(), `r2-evidence-int-${label}-`));
+  const dir = await fs.mkdtemp(join(await fs.realpath(tmpdir()), `r2-evidence-int-${label}-`));
   const repo = join(dir, 'source');
   const resourcesRoot = join(dir, 'resources');
   const hooks = join(dir, 'hooks');

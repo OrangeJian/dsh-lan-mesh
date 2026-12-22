@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "strict": true,
+    "noEmitOnError": true,
+    "verbatimModuleSyntax": true,
+    "forceConsistentCasingInFileNames": true,
+    "rootDir": "src",
+    "outDir": ".test-tmp/compiled",
+    "types": [
+      "node"
+    ],
+    "newLine": "lf"
+  },
+  "include": [
+    "src/**/*.mts",
+    "src/**/*.ts"
+  ]
+}

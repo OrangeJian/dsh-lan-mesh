@@ -354,3 +354,25 @@ test('a stored session with the same 64-char prefix as a live one is also refuse
     (error) => error.code === 'AMBIGUOUS_ROOM',
   );
 });
+
+test('manual local mention requests one turn without enabling automatic wakes', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'mesh-local-mention-'));
+  const previous = process.env.DSH_HOME;
+  process.env.DSH_HOME = home;
+  t.after(async () => {
+    if (previous === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = previous;
+    await rm(home, { recursive: true, force: true });
+  });
+  const { state, roomId } = seededState();
+  const turns = [];
+  const node = makeNode({ nodeId: 'node-local', nodeName: 'Local', state,
+    agents: [{ id: 'agent-leader', status: 'idle', followup: turn => turns.push(turn) }] });
+  node.config.autoWake = false;
+  const message = {room:roomId, sessionId:'human', text:'@Leader hello',
+    mentions:[{memberKey:'node-local/agent-leader',label:'Leader'}]};
+  await node.sayInRoom({...message, wakeLocal:true});
+  await node.sayInRoom({room:roomId, sessionId:'human',text:'hello'}, undefined, undefined, true);
+  assert.equal(turns.length,0);
+  await node.sayInRoom(message, undefined, undefined, true);
+  assert.equal(turns.length,1);
+});

@@ -13,7 +13,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
+import fsPromises, { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -575,10 +576,14 @@ test('a failed rename leaves the previous state file loadable', async () => {
     try {
       await store.transact((state) => applyDocumentCommand(state, createCommand({ content: 'body' })));
       const before = store.state();
-      await chmod(statePath, 0o444);
+      // POSIX allows replacing a read-only file in a writable directory.
+      const originalRename = fsPromises.rename;
+      fsPromises.rename = async (from, to) => {
+        if (to === statePath) throw Object.assign(new Error('rename denied'), {code:'EACCES'});
+        return originalRename(from, to);
+      };
+      syncBuiltinESMExports();
       try {
-        // Renaming over a read-only file fails on Windows and on POSIX; either
-        // way the store must surface the failure and keep the old state.
         await assert.rejects(
           () => store.transact((state) => applyDocumentCommand(
             state,
@@ -594,7 +599,8 @@ test('a failed rename leaves the previous state file loadable', async () => {
         assert.deepEqual(store.state(), before);
         assert.equal(store.state().documents[documentIdFor(1)].title, 'Doc 1');
       } finally {
-        await chmod(statePath, 0o666);
+        fsPromises.rename = originalRename;
+        syncBuiltinESMExports();
       }
       const reopened = await SharedDocStore.open(directory);
       try {

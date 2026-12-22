@@ -1,6 +1,6 @@
 {
   "name": "dsh-lan-mesh",
-  "version": "0.4.38",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "check:composer-compat": "node scripts/composer-compat-check.mjs",
@@ -12,7 +12,11 @@
     "check:client-build": "node scripts/build-client.mjs --check",
     "preview:inbox": "node scripts/inbox-workbench-preview.mjs",
     "preview:network": "node scripts/network-workbench-preview.mjs",
-    "preview:board": "node scripts/task-board-preview.mjs"
+    "preview:board": "node scripts/task-board-preview.mjs",
+    "build:ts": "node scripts/build-typescript.mjs",
+    "check:ts": "node scripts/build-typescript.mjs --check",
+    "build": "node scripts/build-typescript.mjs",
+    "prepack": "node scripts/build-typescript.mjs --check"
   },
   "description": "LAN peer-to-peer collaboration mesh for DeepSeek Harness agents.",
   "keywords": [
@@ -60,5 +64,12 @@
   },
   "dependencies": {
     "diff": "^9.0.0"
-  }
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "5.9.3"
+  },
+  "bundleDependencies": [
+    "diff"
+  ]
 }

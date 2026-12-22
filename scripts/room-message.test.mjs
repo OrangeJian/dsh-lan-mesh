@@ -116,7 +116,7 @@ test('long Host session IDs retain exact wake, attention, unread and read identi
   process.env.DSH_HOME = home;
   t.after(async () => {
     if (previous === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = previous;
-    await rm(home, { recursive: true, force: true });
+    await rm(home, { recursive: true, force: true, maxRetries: 3 });
   });
   const prefix = 'r'.repeat(64);
   const fullId = prefix + '-rollover-session';

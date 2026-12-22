@@ -1,0 +1,203 @@
+.lm-workCenter {
+  container-type: inline-size;
+  box-sizing: border-box;
+  min-width: 0;
+  line-height: 1.55;
+  --wc-line: var(--dsw-alias-border-l1, #8885);
+  --wc-tint: color-mix(in srgb, currentColor 5%, transparent);
+  --wc-accent: var(--dsw-alias-brand-primary, #2464cc);
+}
+.lm-workCenter > * {
+  max-width: 1040px;
+  margin: 0 auto 16px;
+}
+.lm-workCenter header,
+.lm-workRow,
+.lm-workButtons,
+.lm-workFilters,
+.lm-workTags,
+.lm-taskModes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lm-workCenter header,
+.lm-workRow {
+  justify-content: space-between;
+}
+.lm-workCenter h1,
+.lm-workCenter h2,
+.lm-workCenter p {
+  margin: 0;
+}
+.lm-workCenter h1 {
+  font-size: 24px;
+  letter-spacing: -0.03em;
+}
+.lm-workCenter h2 {
+  font-size: 15px;
+}
+.lm-workCenter small,
+.lm-workCenter p,
+.lm-workCenter footer,
+.lm-launchNote {
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary, inherit);
+  overflow-wrap: anywhere;
+}
+.lm-workCenter small {
+  display: block;
+}
+.lm-workCenter .lm-workStart {
+  background: #225cc2;
+  color: #fff;
+  padding: 8px 14px;
+  border-radius: 9px;
+}
+.lm-workMetrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.lm-workMetrics > div,
+.lm-workBox,
+.lm-launchPreview {
+  border: 1px solid var(--wc-line, var(--dsw-alias-border-l1));
+  border-radius: 13px;
+  padding: 16px;
+}
+.lm-workMetrics > div:first-child {
+  background: color-mix(in srgb, var(--wc-accent) 9%, transparent);
+}
+.lm-workMetrics strong {
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+.lm-workBox > p,
+.lm-workFilters,
+.lm-workCenter details,
+.lm-workTags {
+  margin-top: 9px;
+}
+.lm-workRow {
+  border-top: 1px solid var(--wc-line);
+  margin-top: 12px;
+  padding-top: 12px;
+  align-items: flex-start;
+}
+.lm-workInfo {
+  flex: 1 1 210px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lm-workInfo strong {
+  display: block;
+  font-size: 14px;
+  margin-top: 3px;
+}
+.lm-workCenter summary {
+  cursor: pointer;
+  font-size: 12px;
+}
+.lm-workCenter li {
+  font-size: 13px;
+  margin: 6px 0;
+}
+.lm-workCenter progress {
+  accent-color: #22856f;
+  max-width: 50%;
+}
+.lm-workTags span,
+.lm-workFilters button {
+  background: var(--wc-tint);
+  border: 0;
+  color: inherit;
+  border-radius: 7px;
+  padding: 3px 9px;
+  font-size: 12px;
+}
+.lm-workTags [data-alert='true'] {
+  background: #df87392b;
+}
+.lm-workFilters button {
+  cursor: pointer;
+  padding: 6px 10px;
+}
+.lm-workFilters [aria-pressed='true'],
+.lm-taskModes [aria-pressed='true'] {
+  background: #225cc2;
+  color: white;
+}
+.lm-workLaunch {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  margin: 5px;
+}
+.lm-launchPreview {
+  padding: 10px;
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+  max-height: 32vh;
+  overflow: auto;
+}
+.lm-launchPreview select {
+  max-width: 100%;
+  min-width: 0;
+}
+@container (max-width:560px) {
+  .lm-workMetrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lm-workMetrics > div,
+  .lm-workBox {
+    padding: 12px;
+  }
+}
+.lm-executionSummary {
+  display: grid;
+  gap: 5px;
+  padding: 10px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  border-radius: 9px;
+}
+.lm-executionSummary progress {
+  width: 45%;
+  accent-color: #22856f;
+}
+.lm-preflight summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.lm-preflight code {
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+.lm-preflight p {
+  margin: 8px 0;
+}
+
+.lm-workCenter > * { box-sizing: border-box; max-width: 1180px; }
+.lm-workCenter :is(p,small,.lm-btn,summary) { font-size: 14px; }
+.lm-workCenter .lm-welcome {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,360px),1fr));
+  gap: 18px;
+}
+.lm-welcome section,.lm-firstProject {
+  padding: clamp(18px,3cqi,36px);
+  background: var(--wc-tint);
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+.lm-welcome .lm-local {
+  background: linear-gradient(125deg,color-mix(in srgb,var(--wc-accent) 21%,transparent),var(--wc-tint));
+}
+.lm-welcome section { display:flex; flex-direction:column; align-items:flex-start; gap:12px; }
+.lm-welcome section h2,.lm-workCenter .lm-firstProject h2 { font-size:21px; }
+.lm-welcome ol { margin:0 0 12px; padding-left:20px; font-size:14px; line-height:1.9; }
+.lm-welcome code { font-size:16px; user-select:all; }
+.lm-welcome .lm-btn { margin-top:auto; }
+.lm-workCenter .lm-firstProject p { margin:8px 0 18px; }
+body:has(.lm-mainReturn) .lm-conversation.lm-workbenchReturn { display:none !important; }

@@ -36,7 +36,7 @@ const validProvider = ctx => async ({executionId, generation, key, repoId, baseC
 };
 
 async function makeContext(label) {
-  const dir = await fs.mkdtemp(join(tmpdir(), `r2-retry-${label}-`));
+  const dir = await fs.mkdtemp(join(await fs.realpath(tmpdir()), `r2-retry-${label}-`));
   const repo = join(dir, 'source');
   const resourcesRoot = join(dir, 'resources');
   const hooks = join(dir, 'hooks');

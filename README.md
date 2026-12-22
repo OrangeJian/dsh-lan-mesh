@@ -1,9 +1,15 @@
 # dsh-lan-mesh · 局域网协作
 
+当前为 1.0.0 本地候选版，见[启动、双机验收及回滚](docs/acceptance-100.md)。
+
+0.6.0 开发版新增[工作台、任务发起与详情、待办中心和 SQLite 已读记录](docs/work-center.md)。
+
 [![npm version](https://img.shields.io/npm/v/dsh-lan-mesh)](https://www.npmjs.com/package/dsh-lan-mesh)
 [![license](https://img.shields.io/npm/l/dsh-lan-mesh)](./LICENSE)
 
 让同一局域网里的多个 DeepSeek Harness 实例互相发现、互发消息，并围绕「房间＝项目」协作：每个 agent 会话可以加入多个房间，房间有 leader 给成员分配任务，房间内的沟通只发给同房间成员。
+
+开发源码位于 `src/`，使用 TypeScript。运行 `npm ci` 和 `npm run build` 构建插件，详见[开发流程](docs/development-workflow.md)。
 
 运行时使用 Node 内置模块及 `diff`（共享文档行级合并）。
 
@@ -16,6 +22,8 @@
 网络工作台、收件箱和任务看板的组件预览见 [UX 证据目录](docs/ux/) 。真实宿主验收状态见 [项目路线图](ROADMAP.md)。
 
 ## 文档
+
+[整体方案设计](docs/solution-design.md) · 工作台、角色权限、跨机交付、异常恢复和双机验收清单。
 
 | 文档 | 内容 |
 | --- | --- |
@@ -182,6 +190,25 @@ lib/store.mjs       持久化：node.json / inbox.jsonl / rooms.json / nicknames
 
 以下命令仅在源码检出目录可用；通过插件包安装的用户无需执行，面板会在侧栏自动出现。
 
+### 统一验证入口（与 [统一验证记录](docs/verification-record.md) 一致）
+
+统一口径使用独立临时 `DSH_HOME`；完整命令、实测退出码、环境限制与 `NOT RUN` 边界见 [统一验证记录](docs/verification-record.md) 第三/四/五节。
+
+```bash
+npm run check:ts                                   # TypeScript 生成产物同步，0 改动
+npm run check:client-build                         # 面板产物同步：client UI blocks match source
+node --test scripts/version-consistency.test.mjs   # 版本载体一致性，2 项
+node scripts/composer-compat-check.mjs             # 宿主 composer 兼容（DSH 0.3.0-rc.4，4 个入口）
+TMPHOME=$(mktemp -d /tmp/dsh-mesh-verify-XXXXXX)
+DSH_HOME="$TMPHOME" node --test --test-concurrency=4 --test-force-exit scripts/*.test.mjs  # 全量自动化测试，933 项
+DSH_HOME="$TMPHOME" node scripts/schema-check.mjs  # 工具输出 schema，82 项
+DSH_HOME="$TMPHOME" node scripts/panel-check.mjs   # 面板渲染与交互模拟断言，315 项（非真实浏览器）
+DSH_HOME="$TMPHOME" npm run test:team:smoke        # Team HTTP smoke（双 HTTP MeshNode + stub model + 回环）
+DSH_HOME="$TMPHOME" node --test scripts/team-m6-schedule.test.mjs  # M6 规格绑定回归，18 项
+```
+
+### 单项与端到端脚本
+
 ```powershell
 node --test scripts/rooms.test.mjs      # 房间状态纯函数，54 项
 node --test scripts/notify.test.mjs     # 通知扩展点：渠道发现 / 自动发 / 挂起 / 确认，11 项
@@ -190,7 +217,7 @@ node scripts/twin-transport-check.mjs   # 双节点状态交换与签名
 node scripts/rooms-smoke.mjs            # 双节点房间端到端：建房→加入→派任务→报进度→聊天→重启→退出
 node scripts/agents-smoke.mjs           # 双节点 agent 端到端：清单→跨 workspace 引入→新建→联络→唤醒→回收
 node scripts/schema-check.mjs           # 每个工具的 execute 输出是否满足它自己声明的 schema（82 项）
-node scripts/panel-check.mjs            # 面板渲染与交互冒烟（287 项）
+node scripts/panel-check.mjs            # 面板渲染与交互冒烟（315 项）
 node scripts/probe-live.mjs             # 黑盒探测一个正在运行的实例
 ```
 
@@ -212,4 +239,4 @@ node scripts/probe-live.mjs             # 黑盒探测一个正在运行的实�
 
 成功表示发送节点与 Room Leader 已持久保存（两者同机只算一份）；其他成员的离线或旧版本失败会单独提示并后台重试。旧记录中的内联附件仍可读，新附件不会退回 base64 发送。已准备发送的持久副本暂没有手动取消/自动释放机制，容量满会明确失败。
 
-完整规则见 [UI contract](docs/ui-contract.md#m3-附件上传与读取)。真实浏览器与跨设备/模型联合验收由用户完成；自动化 localhost 验证不代表实机验收。
+完整规则见 [UI contract](docs/ui-contract.md#m3-附件上传与读取)。真实浏览器与跨设备/模型联合验收由用户完成；自动化 localhost 验证不代表实机验收，真机状态见 [统一验证记录](docs/verification-record.md) 与 [1.0.0 双机验收](docs/acceptance-100.md)。

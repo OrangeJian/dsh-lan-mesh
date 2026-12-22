@@ -183,6 +183,7 @@ const strangerRoom = {
 /** What the Host answers for each panel endpoint. */
 const answers = {
   snapshot: {
+    readiness:{signed:true, trusted:1, matched:1, discovered:2, receipts:'sqlite', olderUnread:0},
     roomAttachmentLimits:{maxFileBytes:20971520,maxTotalBytes:209715200,maxMessageBytes:41943040,maxAttachments:8},
     self: {
       nodeId: 'node-a',
@@ -192,7 +193,7 @@ const answers = {
       discoveryPort: 45870,
       peers: 1,
       unread: 0,
-      autoWake: true,
+      autoWake: false,
       secured: false,
     },
     peers: [],
@@ -200,6 +201,7 @@ const answers = {
     // said into a room. The recipient is always this node, so the pane must
     // name the sender and the room instead of the "sent to" address.
     inbox: {
+      revision:'fixture-unread',
       unread: 4,
       total: 6,
       messages: [
@@ -519,6 +521,7 @@ const fetch = async (route, init) => {
     answers.snapshot.inbox.unread = answers.snapshot.inbox.messages.filter(message => !message.read && !(message.from?.nodeId === 'node-a' && (!message.from.sessionId || message.from.sessionId === 'human'))).length;
     return { ok: true, json: async () => ({ type: 'server-response', rpcId: body.rpcId, result: { ok: true, value: answers.snapshot.inbox } }) };
   }
+  if (endpoint === 'teamReclaimReport') return {ok:true,json:async()=>({type:'server-response',rpcId:body.rpcId,result:{ok:true,value:[{executionId:'run-fixture',reason:'未提供退出证明',status:'RETAINED',at:'2026-12-16T00:00:00Z'}]}})};
   if (endpoint === 'agentRegistry') return {ok:true,json:async()=>({type:'server-response',rpcId:body.rpcId,result:{ok:true,value:{agents:[{agentId:'agent-fixture',name:'Registry fixture',authorityNodeId:'node-a',revision:1,bindings:[]}]}}})};
   if (endpoint === 'agents' && agentsGate) await agentsGate;
   if (endpoint === 'roomJoin') {
@@ -763,6 +766,7 @@ const press = async (token, key) => {
   if (typeof node.props.onKeyDown !== 'function') throw new Error(`.${token} has no onKeyDown`);
   let prevented = false;
   node.props.onKeyDown({
+    shiftKey: false,
     key,
     preventDefault: () => {
       prevented = true;
@@ -893,17 +897,27 @@ checks.push(
   ['dismissing a notification asks notifyDismiss', asked.includes('notifyDismiss')],
 );
 
-// The main area opens on the inbox and draws no rail of its own: the native
+// The main area opens on the work center and draws no rail of its own: the native
 // sidebar owns that column now.
 await switchTo(Component);
 const afterUnmount = asked.filter(e => e === 'agents').length;
 railTimer.fn();
 checks.push(['unmount removes and disables the rail poll', ![...intervals.values()].includes(railTimer) && asked.filter(e => e === 'agents').length === afterUnmount]);
 checks.push(
-  ['the panel opens on the inbox', count('lm-msg') === 4 && !lastText.includes('发给')],
+  ['preflight distinguishes local trust and discovery',count('lm-preflight')===1&&lastText.includes('2 台已发现 · 1 台在本机白名单')&&lastText.includes('SQLite 已读记录已加载')],
+  ['the panel opens on the work center',count('lm-workCenter')===1&&lastText.includes('项目进展')&&lastText.includes('Split the panel')],
   ['the panel leaves the sidebar to the native slot', count('lm-rail') === 0],
 );
 
+await click('lm-workAll');
+checks.push(['to-dos are separate from unread mail',lastText.includes('我的待办')&&lastText.includes('待审批')&&count('lm-msg')===0]);
+await switchTo(RailHost);await clickRail('lm-nav-home');await switchTo(Component);
+await click('lm-workStart');
+checks.push(['task launch offers only spaces led by this human',count('lm-workLaunch')===1]);
+await click('lm-workJump');
+checks.push(['task jump leaves unread chat intact',lastText.includes('任务执行详情')&&requested.filter(row=>row.endpoint==='roomDetail').at(-1)?.payload?.markRead===false]);
+await click('lm-backBtn');
+checks.push(['return from task restores work center',count('lm-workCenter')===1]);
 // The Agents section's "+" opens the full catalogue, which is where importing,
 // dialling and creating an agent live.
 await switchTo(RailHost);
@@ -1091,6 +1105,18 @@ checks.push(['choosing all clears individual reference identities', !hookValues(
 await click('lm-sendBtn');
 const allRequest = requested.filter(row => row.endpoint === 'roomSay').at(-1);
 checks.push(['broadcast alongside selected individual sends readable all without exact filter', /@all(?:\s|$)/.test(allRequest?.payload.text ?? '') && allRequest?.payload.mentions === undefined]);
+
+checks.push(['remote and broadcast messages never request a local turn', !exactRequest.payload.wakeLocal && !allRequest.payload.wakeLocal]);
+for (const via of ['click', 'Enter']) {
+  await typeInto('lm-composerInput', '@pan');
+  await press('lm-composerInput', 'Enter');
+  const before = requested.filter(row => row.endpoint === 'roomSay').length;
+  if (via === 'click') await click('lm-sendBtn');
+  else await press('lm-composerInput', 'Enter');
+  const sent = requested.filter(row => row.endpoint === 'roomSay').slice(before);
+  checks.push(['explicit local mention wakes on normal send via ' + via,
+    sent.length === 1 && sent[0].payload.wakeLocal === true && sent[0].payload.mentions?.[0]?.memberKey === localAgent.key]);
+}
 
 // Removing a selected token must remove its identity even if identical text
 // remains elsewhere in the draft.
@@ -1367,6 +1393,7 @@ checks.push(['returning to Inbox retains authoritative Room read state',!lastTex
 const markAllButton=lastNodes.find(n=>n.type==='button'&&n.children?.includes('全部标为已读'));await markAllButton.props.onClick();await settle();
 checks.push(['batch read first explains scope and waits for confirmation',count('lm-msg')===1&&count('lm-inboxConfirm')===1]);
 const confirmAll=lastNodes.find(n=>n.type==='button'&&n.children?.includes('确认全部标为已读'));await confirmAll.props.onClick();await settle();
+checks.push(['batch confirmation carries original inbox revision',requested.filter(r=>r.endpoint==='markRead').at(-1).payload.revision==='fixture-unread']);
 checks.push(['confirmed batch read clears remaining unread snapshot',count('lm-msg')===0&&answers.snapshot.inbox.unread===0]);
 
 // A rail Agent row opens the native conversation in the main area. The rail
@@ -1704,6 +1731,9 @@ checks.push(['network workspace uses current snapshot identity and discovered de
 await switchTo(RailHost);await clickRail('lm-nav-manage');await switchTo(Component);
 checks.push(['management exposes actual UI version and existing session-management route',count('lm-managementWorkspace')===1&&lastText.includes(JSON.parse(readFileSync(join(here,'..','package.json'),'utf8')).version)&&count('lm-managementAgents')===1]);
 checks.push(['management loads and renders local Registry definitions',requested.some(row=>row.endpoint==='agentRegistry')&&lastText.includes('Registry fixture')]);
+checks.push(['reclaim report waits for a click',count('lm-reclaimRead')===1&&!requested.some(row=>row.endpoint==='teamReclaimReport')]);
+await click('lm-reclaimRead');
+checks.push(['management shows the retained execution and reason',lastText.includes('run-fixture')&&lastText.includes('未提供退出证明')]);
 await click('lm-managementAgents');checks.push(['management opens the existing agent catalogue',count('lm-agentImport')>0||lastText.includes('stored-one')]);
 await switchTo(RailHost);await clickRail('lm-nav-network');await switchTo(Component);
 const mainPoll=[...intervals.values()].filter(timer=>timer.ms===4000).at(-1);

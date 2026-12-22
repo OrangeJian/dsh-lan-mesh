@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deriveCandidateAuthority } from '../lib/m6-candidate-authority.mjs';
@@ -12,7 +14,7 @@ function input(overrides = {}) {
     nodeId: 'node-a',
     trustedPeers: ['node-b', 'node-c'],
     teamAuthorizations: [
-      { roomId: ROOM, leaderKey: LEADER, workerSessionId: '', workspaceRoot: 'C:/work/project' },
+      { roomId: ROOM, leaderKey: LEADER, workerSessionId: '', workspaceRoot: join(tmpdir(), 'work', 'project') },
     ],
     teamCapabilities: [
       { roomId: ROOM, memberKey: 'node-b/w1', capabilities: ['build', 'test'] },
@@ -37,7 +39,7 @@ test('leader-side room grant defines the local scope and remote trusted members 
 test('a Worker-side precise session grant never widens the candidate scope', () => {
   const authority = deriveCandidateAuthority(input({
     teamAuthorizations: [
-      { roomId: ROOM, leaderKey: LEADER, workerSessionId: 'w1', workspaceRoot: 'C:/work/project' },
+      { roomId: ROOM, leaderKey: LEADER, workerSessionId: 'w1', workspaceRoot: join(tmpdir(), 'work', 'project') },
     ],
   }));
   assert.equal(authority.leaderScope, false);
@@ -52,8 +54,8 @@ test('no Leader-side grant fails closed with an empty authorization set', () => 
 
 test('a grant for a different leader or Room does not count', () => {
   for (const row of [
-    { roomId: 'room-other', leaderKey: LEADER, workerSessionId: '', workspaceRoot: 'C:/work' },
-    { roomId: ROOM, leaderKey: 'node-a/other', workerSessionId: '', workspaceRoot: 'C:/work' },
+    { roomId: 'room-other', leaderKey: LEADER, workerSessionId: '', workspaceRoot: join(tmpdir(), 'work') },
+    { roomId: ROOM, leaderKey: 'node-a/other', workerSessionId: '', workspaceRoot: join(tmpdir(), 'work') },
     { roomId: ROOM, leaderKey: LEADER, workerSessionId: '', workspaceRoot: 'relative/path' },
   ]) {
     const authority = deriveCandidateAuthority(input({ teamAuthorizations: [row] }));

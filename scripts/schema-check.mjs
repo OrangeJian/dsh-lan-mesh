@@ -393,7 +393,7 @@ try {
   }
   const broughtIn = await run('lan_mesh_agent_import', { session: 'sess-stored-workspace' }, 'agent_import session');
   check('the imported row reports live with its workspace', broughtIn?.agent?.live === true && broughtIn?.agent?.workspace === 'other-workspace');
-  const madeAgent = await run('lan_mesh_agent_import', { cwd: 'C:\\work\\fresh-workspace' }, 'agent_import cwd');
+  const madeAgent = await run('lan_mesh_agent_import', { cwd: join(home, 'fresh-workspace') }, 'agent_import cwd');
   check('a new agent lands in the asked workspace', madeAgent?.agent?.workspace === 'fresh-workspace');
   await run('lan_mesh_agent_dial', { target: 'nobody/session-x', text: 'hi' }, 'dialling an unknown agent', {
     expectError: true,

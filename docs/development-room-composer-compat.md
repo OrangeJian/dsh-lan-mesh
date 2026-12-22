@@ -1,8 +1,8 @@
 # Room Composer: published DSH compatibility baseline
 
-Verified against installed DSH **0.2.2-rc.3**. Run `npm run check:composer-compat` after upgrading DSH.
+Verified against installed DSH **0.3.0-rc.4**. Run `npm run check:composer-compat` after upgrading DSH.
 The check discovers a local installation first, then `npm root -g`; it resolves package metadata and public client entry points without executing browser modules in Node.
-All four packages below are **0.2.2-rc.3**.
+All four packages below are **0.3.0-rc.4**.
 
 | Capability / public client entry | Reusable public contract | Scope requirement | Room-owned fallback |
 | --- | --- | --- | --- |
@@ -27,12 +27,12 @@ The check fails if any required client target/declaration disappears, DSH versio
 
 ```json
 {
-  "dshVersion": "0.2.2-rc.3",
+  "dshVersion": "0.3.0-rc.4",
   "privateImportsRequired": false,
   "packages": [
     {
       "id": "@deepseek-ai/dsh-client-ui-conversation",
-      "version": "0.2.2-rc.3",
+      "version": "0.3.0-rc.4",
       "exports": {
         ".": {
           "types": "./lib/types/index.d.ts",
@@ -53,14 +53,16 @@ The check fails if any required client target/declaration disappears, DSH versio
         "@deepseek-ai/dsh-client-ui-layout",
         "@deepseek-ai/dsh-client-ui-renderer",
         "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-client-ui-session-status",
         "@deepseek-ai/dsh-client-ui-settings",
         "@deepseek-ai/dsh-client-ui-workspace",
-        "@deepseek-ai/dsh-client-ui-context-menu"
+        "@deepseek-ai/dsh-client-ui-context-menu",
+        "@deepseek-ai/dsh-client-ui-responsive"
       ]
     },
     {
       "id": "@deepseek-ai/dsh-client-ui-attachment",
-      "version": "0.2.2-rc.3",
+      "version": "0.3.0-rc.4",
       "exports": {
         ".": {
           "types": "./lib/types/index.d.ts",
@@ -87,7 +89,7 @@ The check fails if any required client target/declaration disappears, DSH versio
     },
     {
       "id": "@deepseek-ai/dsh-client-ui-input-trigger",
-      "version": "0.2.2-rc.3",
+      "version": "0.3.0-rc.4",
       "exports": {
         ".": {
           "types": "./lib/types/index.d.ts",
@@ -110,7 +112,7 @@ The check fails if any required client target/declaration disappears, DSH versio
     },
     {
       "id": "@deepseek-ai/dsh-client-ui-skill",
-      "version": "0.2.2-rc.3",
+      "version": "0.3.0-rc.4",
       "exports": {
         ".": {
           "types": "./lib/types/index.d.ts",

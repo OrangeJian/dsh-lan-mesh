@@ -13,3 +13,12 @@
 .lm-workbenchReturn:focus-visible,.lm-versionDetails summary:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 @media(max-width:1100px){.lm-mainReturn{position:sticky;top:0;z-index:3;background:var(--dsw-alias-bg-base);margin:4px 8px;min-height:32px}.lm-mainReturn .lm-returnLabel{display:inline}}
 @media(prefers-reduced-motion:reduce){.lm-workbenchReturn{transition:none}}
+
+.lm-nativeTabs { display:flex; padding:8px 16px; overflow-x:auto; flex:none }
+.lm-rail .lm-navBtn { font:inherit; font-size:14px; min-height:32px; padding:5px 7px 5px 9px; border-radius:12px; box-shadow:none }
+.lm-rail .lm-navBtnActive { color:var(--dsw-alias-label-primary); background:var(--dsw-alias-bg-layer-2) }
+.lm-rail .lm-workbenchHeader { background:inherit; border:0; padding-bottom:0 }
+.lm-rail .lm-brandTitle { font-size:14px }
+.lm-rail .lm-brandSubtitle:empty { display:none }
+.lm-workCenter .lm-welcome .lm-local { background:var(--dsw-alias-bg-layer-1) }
+.lm-welcome section > button { margin-top:auto }

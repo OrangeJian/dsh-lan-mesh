@@ -226,3 +226,104 @@ test('a failed read batch never reverts a later batch that already made the same
  assert.equal(node.humanInbox().unread,0);
  await node.close();
 });
+
+test('SQLite separates readers and only acknowledges the delivered page, including after restart',async t=>{
+ const {open}=await fixture(t);
+ let node=await open();
+ for(const id of ['a','b','c'])await node.receive(message(id,'device'));
+ assert.equal(node.inbox({sessionId:'worker-a',limit:1,markRead:true}).unread,2);
+ assert.equal(node.inbox({sessionId:'worker-b'}).unread,3);
+ assert.equal(node.humanInbox().unread,3);
+ await node.markAllRead('a','device');
+ assert.equal(node.inbox({sessionId:'worker-a'}).unread,2);
+ await node.close();
+ node=await open();
+ const unread=sessionId=>node.inbox({sessionId,unreadOnly:true}).messages.map(m=>m.id);
+ assert.deepEqual(unread('worker-a'),['a','b']);
+ assert.deepEqual(unread('worker-b'),['a','b','c']);
+ assert.deepEqual(node.humanInbox().messages.map(m=>m.id),['b','c']);
+});
+
+test('same message id from two live nodes does not collapse; a retry from one node does',async t=>{
+ const {open}=await fixture(t);const node=await open();
+ for(const origin of ['one','two','one'])await node.receive(message('shared',origin));
+ assert.equal(node.humanInbox().unread,2);
+ await node.markAllRead('shared','two');
+ assert.deepEqual(node.humanInbox().messages.map(m=>m.from.nodeId),['one']);
+});
+
+test('human unread survives eviction and explicit acknowledgements reach older records',async t=>{
+ const {open}=await fixture(t);
+ const rows=Array.from({length:508},(_,i)=>({envelope:message('cold-'+i,'remote'),receivedAt:new Date().toISOString(),read:i===2}));
+ await rewriteInbox(rows,{port:0});
+ let node=await open();assert.equal(node.messages.length,500);
+ assert.equal(node.snapshot({sessionId:'human'}).inbox.unread,507);
+ assert.equal(await node.markAllRead('cold-0','remote'),1);
+ await node.close();node=await open();
+ assert.equal(node.humanInbox().unread,506);
+ assert.equal(await node.markAllRead(),506);
+ await node.close();node=await open();assert.equal(node.humanInbox().unread,0);
+});
+
+test('opening a task detail leaves the conversation unread',async t=>{
+ const {open}=await fixture(t);const node=await open();
+ const {room}=await node.createRoom({name:'Details',sessionId:'human'});
+ await node.receive(message('pending-chat','remote','agent',{kind:'room-message',room:room.id}));
+ node.roomDetail({room:room.id,sessionId:'human',markRead:false});
+ assert.equal(node.humanInbox().unread,1);
+ node.roomDetail({room:room.id,sessionId:'human'});
+ assert.equal(node.humanInbox().unread,0);
+});
+
+import { ReadReceipts } from '../lib/read-receipts.mjs';
+test('receipt batches roll back on invalid identity and allow retry', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'mesh-receipts-'));
+  const db = new ReadReceipts(dir);
+  t.after(() => {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const row = { id: 'x', from: { nodeId: 'n' } };
+  assert.throws(() => db.mark('a', [row, { id: '' }]), /Missing message id/);
+  assert.equal(db.keys('a').size, 0);
+  db.mark('a', [row, row]);
+  assert.equal(db.keys('a').size, 1);
+  assert.equal(db.keys('b').size, 0);
+});
+
+test('confirmation rejects stale batches even after an equal-count replacement', async t => {
+  const { open } = await fixture(t);
+  const node = await open();
+  await node.receive(message('one', 'a'));
+  const before = node.humanInbox();
+  await node.markAllRead('one', 'a');
+  await node.receive(message('one', 'b'));
+  await assert.rejects(node.confirmInbox(before.revision), { code: 'INBOX_CHANGED' });
+  await assert.rejects(node.confirmInbox(''), { code: 'INBOX_CHANGED' });
+  assert.equal(node.humanInbox().unread, 1);
+  assert.equal(await node.confirmInbox(node.humanInbox().revision), 1);
+  assert.equal(node.humanInbox().unread, 0);
+  await node.close();
+  assert.equal((await open()).humanInbox().unread, 0);
+});
+
+test('replay after 512 arrivals and restart cannot resurrect read messages', async t => {
+  const { open } = await fixture(t);
+  const row = (id, read=false) => ({ envelope: message(id, 'origin'), receivedAt: new Date().toISOString(), read, humanOnly:true });
+  const history = Array.from({length:520}, (_,i)=>row('old-'+i));
+  await rewriteInbox([...history, row('old-1',true), row('old-1')],{port:0});
+  const node = await open();
+  assert.equal(node.humanInbox().unread,519);
+  assert.equal(node.inbox({sessionId:'human'}).total,519);
+  await node.markAllRead('old-0','origin');
+  await node.receive(message('old-0','origin'));
+  assert.equal(node.humanInbox().unread,518);
+  await node.close();
+  const restored = await open();
+  await restored.receive(message('old-0','origin'));
+  await restored.receive(message('old-1','origin'));
+  assert.equal(restored.humanInbox().unread,518);
+  await restored.receive(message('old-0','another'));
+  assert.equal(restored.humanInbox().unread,519);
+  assert.equal((await readInbox({port:0,limit:1000})).length,523);
+});

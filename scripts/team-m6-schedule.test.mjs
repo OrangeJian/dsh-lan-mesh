@@ -35,7 +35,7 @@ const ROOM_VIEW = () => ({
 function authorityConfig() {
   return {
     roomId: ROOM, leaderKey: LEADER, nodeId: 'node-a', trustedPeers: ['node-b'],
-    teamAuthorizations: [{ roomId: ROOM, leaderKey: LEADER, workerSessionId: '', workspaceRoot: 'C:/work/project' }],
+    teamAuthorizations: [{ roomId: ROOM, leaderKey: LEADER, workerSessionId: '', workspaceRoot: join(tmpdir(), 'work', 'project') }],
     teamCapabilities: [{ roomId: ROOM, memberKey: WORKER, capabilities: ['build'] }],
     roomMembers: ROOM_VIEW().members,
   };
