@@ -123,3 +123,22 @@ git diff | shasum -a 256
 | `git status --porcelain` / `git diff \| shasum -a 256` | — | 复跑前后均为空，`e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
 
 结论：**ROADMAP P0 ①② 已在候选代码 SHA `35ceac1` 上闭环**。自动化通过仍不等于真实双机/真机验收；第五节全部 `NOT RUN` 项继续保留，R2 只缺生产宿主的进程树退出证明后端，插件侧 fail-closed 保护与负向回归已在 `scripts/host-stop-evidence.test.mjs`、`scripts/host-reclaim.test.mjs` 中覆盖。
+
+## 九、最终自迭代复跑（第 8 轮，2026-12-24）
+
+第 6–7 轮纯文档提交后，在最终文档基线 SHA `2ab552fa90e7a5e23e3a251a59ca3c0687638835` 上以独立 `DSH_HOME=/tmp/dsh-mesh-verify-final-l3jyl2` 再次整段复跑第三节统一命令块（macOS、Node `v24.24.0`、npm `11.21.3`、DSH `0.3.0-rc.4`）：
+
+| 命令 | 退出码 | 关键输出 |
+|---|---|---|
+| `npm run check:ts` | 0 | 无输出 |
+| `npm run check:client-build` | 0 | `client UI blocks match source` |
+| `node --test scripts/version-consistency.test.mjs` | 0 | 2/2 |
+| `node scripts/composer-compat-check.mjs` | 0 | DSH 0.3.0-rc.4 / 4 entries |
+| `DSH_HOME="$TMPHOME" node --test --test-concurrency=4 --test-force-exit scripts/*.test.mjs` | 0 | 933/933，fail 0，skipped 0，`duration_ms 12893.511958` |
+| `DSH_HOME="$TMPHOME" node scripts/schema-check.mjs` | 0 | 82/82 |
+| `DSH_HOME="$TMPHOME" node scripts/panel-check.mjs` | 0 | 315/315 assertions passed |
+| `DSH_HOME="$TMPHOME" npm run test:team:smoke` | 0 | 3 行 |
+| `DSH_HOME="$TMPHOME" node --test scripts/team-m6-schedule.test.mjs` | 0 | 18/18 |
+| `git status --porcelain` / `git diff \| shasum -a 256` | — | 复跑前后均空 / `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+
+第 8 轮收尾交接文档与本节为纯文档追加，不改变任何源码、脚本或构建产物；最终文档提交 SHA 在交付回执中给出，不在文档内循环写入。第五节与 [acceptance-100.md](acceptance-100.md) 的 `NOT RUN` /「待验」边界不变。
