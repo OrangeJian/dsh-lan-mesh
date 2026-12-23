@@ -35,3 +35,18 @@
 增加重放验收。在 B 端确认已读后，让 A 恢复网络。核对历史未读没有回升，同一正文重新发送会产生新消息，应正常计数。相同来源和相同消息 ID 的重放由自动化覆盖，手工重发不能替代该测试。
 
 启动时合并旧日志重复消息的已读证据，保留首次到达顺序。去重索引随历史消息数量增长，超大日志的内存和启动时间仍待压测。历史原始行保留。旧版本误清的已读无法还原。
+
+## 本地自动化与回环取证（非物理双机，第 7 轮自迭代）
+
+> 记录时间：2026-12-24（Asia/Shanghai），SHA `4738a8174b8abf8abb94432450235c16d0e073cb`，独立 `DSH_HOME=/tmp/dsh-mesh-acceptance-evidence-aXss4U`，macOS / Node `v24.24.0` / DSH `0.3.0-rc.4`。以下为软件侧本地回环与真实 DSH Web 单实例加载取证，**不替代**上表两台物理 Mac 的手工「待验」项；物理双机、真实局域网广播与浏览器交互继续 `NOT RUN`。
+
+| 命令 | 退出码 | 覆盖的验收维度 |
+|---|---|---|
+| `node scripts/mesh-reconnect.test.mjs` | 0 | 1/1：两个签名 HTTP 节点跨接收端重启保持身份，按查看者分离已读 |
+| `node scripts/inbox-read.test.mjs` | 0 | 21/21：普通发送不计未读、全部标读与重启、失败回滚重试、来源相同 ID 不合并、重放不回升已读、SQLite 分页已读 |
+| `node scripts/room-message.test.mjs` | 0 | 8/8：精确房间/@身份校验、签名来源防篡改、三同名节点唤醒与未读隔离、HTTP 能力协商 |
+| `node scripts/room-project-flow.test.mjs` | 0 | 3/3：目标→批准→执行→汇总评审→退回→归档、竞争认领、不可信计划越权阻断 |
+| `node scripts/host-web-smoke.mjs` | 0 | `PASS DSH web loaded mesh with signed traffic`：真实 `dsh web` 隔离配置加载插件并产生签名流量 |
+| `node scripts/team-smoke.mjs` | 0 | 3 行：双 Worker 各唤醒一次、固定结果跨传输与审计留存、撤销本机授权阻止执行（stub model + 回环） |
+
+对应上表手工项的软件侧证据：私信与未读计数（mesh-reconnect、inbox-read、room-message）、已读保留与重放不回升（inbox-read）、项目任务与状态一致（room-project-flow）、离线失败与重启恢复（mesh-reconnect、inbox-read）、Team 结果留存与撤权（team-smoke）。真实浏览器断网恢复、局域网 UDP 发现与两台物理设备操作仍须由负责人按第 2–4 节执行并记录。
