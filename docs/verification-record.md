@@ -101,3 +101,25 @@ git diff | shasum -a 256
 入口 HEAD `af823d210815082ec84dd05a099c09bbe555d001`，分支 `codex/ux-workbench`；工作树 120 条（100 M + 20 ??），`100 files changed, 34607 insertions(+), 26065 deletions(-)`，`git diff | shasum -a 256` = `d8f663d9713a7010fb6c048e1f8c392930259ad18a05135a00a6823c671c2011`，暂存区空；204/204 基线内容与 TSV 自身 SHA-256 `9839cf9a...` 一致；四载体版本 1.0.0；`git status --short docs/ux` 输出为空（目录本身含 206 个既有文件，不得清理）。
 
 第 5 轮仅做只读核对与文档证据补录，**未重跑**全量 933、schema 82、panel 315、team:smoke、M6 18 等业务测试；上述历史计数只引用第四节与第六节，不计为本轮实测。第 4 轮验收对象与证据层级见 [第 4 轮交接](handoffs/round-04-summary-handoff-2026-12-22.md) 第 10 节；「Codex 验收通过」「负责人批准基线提交」「发布验证通过」为三个独立状态。环境异常：只读沙箱曾拒绝临时缓存写入（heredoc 检查退出 1，改用 `python3 -B -c` 后退出 0），属复验环境限制而非业务测试失败或通过。
+
+## 八、候选代码 SHA 复跑（第 6 轮自迭代，2026-12-22）
+
+负责人已在「与Codex协作开发插件」会话之后授权继续完成原定计划，本轮起不引入 Codex，由 lead 自行实施与自验收。按 [204 文件原子提交确认包](handoffs/round-04-summary-handoff-2026-12-22.md) §7 的精确内容，把 TSV 所列 204 个基线文件一次提交为候选代码 SHA `35ceac162f0aeec4de25ca359278084e3e9b50b1`（分支 `codex/ux-workbench`，仅本地提交，未推送），提交后 `git status --porcelain` 为空。该提交补齐了此前「代码未进入正式提交 SHA」的缺口，使第三节命令块首次可在**干净候选代码 SHA** 上完整复跑。
+
+- 环境与时间：macOS、Node.js `v24.24.0`、npm `11.21.3`、DSH `0.3.0-rc.4`；2026-12-22（Asia/Shanghai），`TMPHOME=/tmp/dsh-mesh-verify-candidate-OPNhFo` 作为独立 `DSH_HOME`。
+- 版本四载体：`package.json:3`、`package-lock.json:3,9`、`src/client.ts:4`、`client.js:5` 均为 `1.0.0`；`scripts/version-consistency.test.mjs` 2/2 通过。
+
+| 命令 | 退出码 | 关键输出 |
+|---|---|---|
+| `npm run check:ts` | 0 | 无输出（TS 生成产物同步） |
+| `npm run check:client-build` | 0 | `client UI blocks match source` |
+| `node --test scripts/version-consistency.test.mjs` | 0 | `tests 2` / `pass 2` / `fail 0` |
+| `node scripts/composer-compat-check.mjs` | 0 | `PASS composer compatibility: DSH 0.3.0-rc.4, 4 public client entry points; no private-import requirement` |
+| `DSH_HOME="$TMPHOME" node --test --test-concurrency=4 --test-force-exit scripts/*.test.mjs` | 0 | `tests 933` / `pass 933` / `fail 0` / `skipped 0`，`duration_ms 12972.5315` |
+| `DSH_HOME="$TMPHOME" node scripts/schema-check.mjs` | 0 | `schema check ok — 82/82` |
+| `DSH_HOME="$TMPHOME" node scripts/panel-check.mjs` | 0 | `panel check: 315/315 assertions passed`、`panel check ok` |
+| `DSH_HOME="$TMPHOME" npm run test:team:smoke` | 0 | 3 行：两个 Worker 各唤醒一次、固定结果跨传输留存、撤销本机授权阻止执行 |
+| `DSH_HOME="$TMPHOME" node --test scripts/team-m6-schedule.test.mjs` | 0 | `tests 18` / `pass 18` / `fail 0`（含 regression A/B 规格绑定保护） |
+| `git status --porcelain` / `git diff \| shasum -a 256` | — | 复跑前后均为空，`e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+
+结论：**ROADMAP P0 ①② 已在候选代码 SHA `35ceac1` 上闭环**。自动化通过仍不等于真实双机/真机验收；第五节全部 `NOT RUN` 项继续保留，R2 只缺生产宿主的进程树退出证明后端，插件侧 fail-closed 保护与负向回归已在 `scripts/host-stop-evidence.test.mjs`、`scripts/host-reclaim.test.mjs` 中覆盖。

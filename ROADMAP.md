@@ -17,14 +17,14 @@
 | 优先级 | 工作 | 完成判据 |
 |---|---|---|
 | P0 | 持续回归已审批任务的规格绑定。已有 TASK_SPEC_CONFLICT 保护。 | scripts/team-m6-schedule.test.mjs 覆盖同 ID 的规格变更和拒绝后无新增派单。 |
-| P0 | 为候选发布提交建立统一验证记录。 | 在同一 SHA 跑全量测试、客户端构建检查、面板、schema 和 Team HTTP smoke。记录实际命令、退出状态及环境限制。[统一验证记录](docs/verification-record.md)已建立于 `2d362f0` 脏树基线（自动化全通过）；[原子提交确认包](docs/handoffs/round-04-summary-handoff-2026-12-22.md)已就绪，204 个基线文件待负责人确认后一次提交，候选代码尚未进入发布 SHA；发布 SHA 复跑与真机验收仍待执行。 |
+| P0 | 为候选发布提交建立统一验证记录。 | 已完成：204 文件原子提交 `35ceac1`，并在该干净候选 SHA 上复跑全量测试（933/933）、客户端构建检查、面板（315/315）、schema（82/82）、Team HTTP smoke 与 M6 规格绑定（18/18），全部 exit 0，见 [统一验证记录](docs/verification-record.md) §8。P1 真机验收仍待执行。 |
 | P1 | DSH 真机和多节点验收。P0 通过后在隔离 Room 手动开关 M6。 | 验证发现、批准、派单、成果确认、撤权、断连恢复及重放，记录设备、版本和结果；尚未运行的用例保留 `NOT RUN`。 |
 | P1 | R2 接入宿主后代进程退出证明，可与 M6 真机准备并行。 | 对当前执行及其后代确认退出；补进程未退出、身份不符、证明撤回及宿主重启测试，再用专用临时工作树验证回收。 |
 | P2 | 整理发布说明及升级回滚步骤。 | 真机结果齐备后决定发布范围，记录 M6 开关和旧账本升级行为。 |
 
 ## 文档入口
 
-- 产品与安装：[插件指南](docs/plugin-guide.md)、[离线安装和升级](docs/offline-install-and-upgrade.md)。
+- 产品与安装：[插件指南](docs/plugin-guide.md)、[离线安装和升级](docs/offline-install-and-upgrade.md)、[1.0.0 发布说明](docs/release-notes-1.0.0.md)、[1.0.0 升级与回滚](docs/upgrade-rollback-1.0.0.md)。
 - 当前设计：[M6 接入顺序](docs/architecture/m6-integration-sequence.md)、[房间契约](docs/rooms-contract.md)、[面板契约](docs/ui-contract.md)。
 - 工程验证：[开发流程](docs/development-workflow.md)、[多设备验收用例](docs/handoffs/m1-three-device-acceptance.md)。
 - 历史资料：[文档归档索引](docs/archive/README.md)。
