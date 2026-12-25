@@ -1,8 +1,8 @@
 # Room Composer: published DSH compatibility baseline
 
-Verified against installed DSH **0.3.0-rc.4**. Run `npm run check:composer-compat` after upgrading DSH.
-The check discovers a local installation first, then `npm root -g`; it resolves package metadata and public client entry points without executing browser modules in Node.
-All four packages below are **0.3.0-rc.4**.
+Verified against installed DSH **0.4.0-alpha.1** (2026-12-25 re-audit; previously 0.3.0-rc.4). Run `npm run check:composer-compat` after upgrading DSH.
+The check discovers a local installation first, then `npm root -g`; it resolves package metadata and public client entry points without executing browser modules in Node. On 2026-12-25 the global npm package `@deepseek-ai/dsh` was `0.4.0-alpha.1` while the `dsh` CLI binary still reported `0.3.0-rc.4`; the four required client entry packages kept identical `exports` and `dsh.client.inject`, so the metadata matrix was re-audited and refreshed to `0.4.0-alpha.1` without changing Room integration rules.
+All four packages below are **0.4.0-alpha.1**.
 
 | Capability / public client entry | Reusable public contract | Scope requirement | Room-owned fallback |
 | --- | --- | --- | --- |
@@ -27,12 +27,12 @@ The check fails if any required client target/declaration disappears, DSH versio
 
 ```json
 {
-  "dshVersion": "0.3.0-rc.4",
+  "dshVersion": "0.4.0-alpha.1",
   "privateImportsRequired": false,
   "packages": [
     {
       "id": "@deepseek-ai/dsh-client-ui-conversation",
-      "version": "0.3.0-rc.4",
+      "version": "0.4.0-alpha.1",
       "exports": {
         ".": {
           "types": "./lib/types/index.d.ts",
@@ -62,7 +62,7 @@ The check fails if any required client target/declaration disappears, DSH versio
     },
     {
       "id": "@deepseek-ai/dsh-client-ui-attachment",
-      "version": "0.3.0-rc.4",
+      "version": "0.4.0-alpha.1",
       "exports": {
         ".": {
           "types": "./lib/types/index.d.ts",
@@ -89,7 +89,7 @@ The check fails if any required client target/declaration disappears, DSH versio
     },
     {
       "id": "@deepseek-ai/dsh-client-ui-input-trigger",
-      "version": "0.3.0-rc.4",
+      "version": "0.4.0-alpha.1",
       "exports": {
         ".": {
           "types": "./lib/types/index.d.ts",
@@ -112,7 +112,7 @@ The check fails if any required client target/declaration disappears, DSH versio
     },
     {
       "id": "@deepseek-ai/dsh-client-ui-skill",
-      "version": "0.3.0-rc.4",
+      "version": "0.4.0-alpha.1",
       "exports": {
         ".": {
           "types": "./lib/types/index.d.ts",
