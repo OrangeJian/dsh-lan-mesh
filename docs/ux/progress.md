@@ -81,3 +81,9 @@ Room自动已读与Inbox分页标读保持同步返回，改为串行队列+写�
 ## I1本机Owner服务端接入（0.4.26）
 
 现有Owner-only面板通道提供Registry list/command；绑定只用本机已知Session的服务端cwd，拒绝客户端路径，返回字段脱敏；卸载等写入。完整515/515，加新增Host路由独立1/1；panel283、schema82、构建/Composer通过，保护13/13。UI与真实认证/撤权未完成，无远端身份或Runner启用，不推送。
+
+## 1.0.0 工作台与原生组件复用（2026-12-22/24）
+
+- 工作台、任务发起/详情、待办中心、SQLite 已读记录与本机回收报告已并入 1.0.0 候选基线（`35ceac1`）。
+- 复用 DSH 原生 `Button`/`Input`/`SegmentedTabs`/`Toast`/`MarkdownText`；聊天编辑器保留插件实现（DSH 未公开独立组件）。@本机 Agent 后点发送或回车即同时唤醒，「发送并唤醒」按钮已删除。
+- 自动化基线：panel-check 315/315、全量 933/933、schema 82/82；本地回环与真实 DSH Web 单实例加载取证见 [1.0.0 双机验收](../acceptance-100.md)「本地自动化与回环取证」。真实浏览器与物理双机 UX 验收仍 `NOT RUN`。

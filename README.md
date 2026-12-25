@@ -13,7 +13,7 @@
 
 运行时使用 Node 内置模块及 `diff`（共享文档行级合并）。
 
-开发进度与后续验收见 [项目路线图](ROADMAP.md)。Agent Team 默认关闭。M6 已提供 Owner 审批和成果评审、候选预览与可选派单工具，真实多节点派单仍待验收。基础手动派单见 [Agent Team M1 使用说明](docs/team-m1-usage.md)。
+开发进度与后续验收见 [项目总进度（2026-12-25）](docs/handoffs/progress-2026-12-25.md)与[项目路线图](ROADMAP.md)。Agent Team 默认关闭。M6 已提供 Owner 审批和成果评审、候选预览与可选派单工具，真实多节点派单仍待验收。基础手动派单见 [Agent Team M1 使用说明](docs/team-m1-usage.md)。
 
 2026-11-11 源码预览：M3 整改已接续完成，M4 共享 Markdown 与 M5 固定版本上下文已接入面板/工具/跨节点流程。使用和证据见 [M4/M5 交付回执](docs/handoffs/dsh-m4-m5-development-report.md)。浏览器与物理设备仍由负责人验收；旧交接稿中的“待整改”是历史批次状态。
 
