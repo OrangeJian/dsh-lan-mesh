@@ -38,12 +38,14 @@ window.__ModuleLoader__.load({
     let DshInput: any;
     let DshToast: any;
     let DshTabs: any;
+    let DshModal: any;
     try {
       const primitives = require('@deepseek-ai/dsh-client-ui-primitives');
       DshButton = primitives.Button;
       DshInput = primitives.Input;
       DshToast = primitives.Toast;
       DshTabs = primitives.SegmentedTabs;
+      DshModal = primitives.Modal;
     } catch (error) {
       // Not available — stick with our custom-styled elements.
       void error;
@@ -78,8 +80,16 @@ window.__ModuleLoader__.load({
       refresh: '刷新',
       unread: '未读',
       port: '端口',
-      secured: '需要口令',
-      open: '开放',
+      secured: '已启用口令',
+      open: '开放模式：同网段设备可投递',
+      openHint: '未设置共享密钥（clusterSecret）。可信局域网外请先设置密钥再协作。',
+      securedHint: '已配对设备使用配对密钥，其他设备需符合白名单设置并使用共享口令。',
+      pairingRequired: '需配对',
+      pairingPairedCount: '已配对',
+      pairingPendingCount: '待确认',
+      pairingDevicesUnit: '台',
+      pairingRequiredHint: '仅接受已配对设备或白名单内设备的投递。在网络总览中管理配对。',
+      pairingPendingHint: '有设备请求与本机配对，到网络总览确认。',
       from: '来自',
       to: '发给',
       error: '出错了',
@@ -325,6 +335,30 @@ window.__ModuleLoader__.load({
       docArchived: '已归档',
       docArchive: '归档',
       docSource: '来源',
+      // context cards (local draft, human-confirmed sharing)
+      contextCardTitle: '待确认上下文卡',
+      contextCardHint: '本地会话整理的草稿只存在本机；你确认后才会作为共享文档发到房间，并公告固定版本。',
+      contextCardEmpty: '没有待确认的上下文卡。',
+      contextCardRequest: '请求生成上下文卡',
+      contextCardRequesting: '请求中…',
+      contextCardRequested: '已请求，等待该会话整理草稿…',
+      contextCardWaiting: '等待生成',
+      contextCardPickSession: '选择本机已加入房间的会话',
+      contextCardNoLocal: '本机还没有会话加入这个房间，先在成员页拉一个进来。',
+      contextCardGoal: '目标',
+      contextCardDecisions: '已确认决策',
+      contextCardQuestions: '待澄清问题',
+      contextCardReferences: '引用',
+      contextCardAddItem: '添加一条',
+      contextCardRemoveItem: '移除',
+      contextCardConfirm: '确认分享到房间',
+      contextCardConfirming: '分享中…',
+      contextCardShared: '上下文卡已分享到房间',
+      contextCardDiscard: '丢弃草稿',
+      contextCardDiscarded: '草稿已丢弃',
+      contextCardFrom: '来自本地会话',
+      contextCardPendingBadge: '待确认卡',
+      contextCardRefresh: '刷新草稿',
     };
 
     const COPY_EN = {
@@ -347,8 +381,16 @@ window.__ModuleLoader__.load({
       refresh: 'Refresh',
       unread: 'unread',
       port: 'port',
-      secured: 'secret required',
-      open: 'open',
+      secured: 'Passcode on',
+      open: 'Open mode: any device on this network can deliver',
+      openHint: 'No shared secret (clusterSecret) is set. Set one before collaborating outside a trusted LAN.',
+      securedHint: 'Unpaired devices must meet allowlist rules and use the shared secret.',
+      pairingRequired: 'Pairing required',
+      pairingPairedCount: 'paired',
+      pairingPendingCount: 'awaiting confirmation',
+      pairingDevicesUnit: 'device(s)',
+      pairingRequiredHint: 'Only paired or allowlisted devices can deliver. Manage pairing in Network overview.',
+      pairingPendingHint: 'A device asked to pair with this one; confirm it in the network overview.',
       from: 'from',
       to: 'to',
       error: 'Failed',
@@ -532,6 +574,42 @@ window.__ModuleLoader__.load({
         time: 'seconds since observation',
         stale: 'Historical snapshot; current state unverified',
         permissions: 'Peer visibility, session presence and dispatch permission are separate facts.',
+        pairPaired: 'Paired',
+        pairPendingIn: 'Awaiting your confirmation',
+        pairPendingOut: 'Awaiting their confirmation',
+        pairUnpaired: 'Not paired',
+        pairTrusted: 'Trusted',
+        pairBannerTitle: 'A device asked to pair with this one. It can deliver only after you confirm:',
+        pairAccept: 'Accept pairing',
+        pairReject: 'Reject',
+        pairReview: 'Review',
+        pairModeLabel: 'Device pairing mode',
+        pairModeRequired: 'Pairing required',
+        allowlistRule: 'Unpaired devices must be on the allowlist',
+        secretAlso: ' and use the shared secret',
+        pairedOnly: 'Only paired devices can deliver',
+        secretOnly: 'Unpaired devices need the shared secret',
+        openDelivery: 'Any device on the subnet can deliver',
+        pairModeOpenShort: 'Open mode',
+        pairPairedCount: 'Paired',
+        pairDevicesUnit: 'device(s)',
+        pairSwitchOpen: 'Switch to open mode',
+        pairSwitchRequired: 'Switch to pairing-required',
+        pairSwitchOpenHint: 'Pairing becomes optional. The allowlist and shared secret still apply. Without either, any device on the subnet can deliver. Continue?',
+        pairSwitchRequiredHint: 'In pairing-required mode, unpaired devices outside the trust list are refused. Paired devices keep working. Switch anyway?',
+        pairStatusLabel: 'Pairing',
+        pairRequest: 'Request pairing',
+        pairRevoke: 'Remove pairing',
+        pairCancelRequest: 'Cancel request',
+        pairWaitingHint: 'Pairing request sent; waiting for the other person to confirm in their network overview.',
+        pairTrustedHint: 'This device is in the trustedPeers list and can deliver already; pairing additionally binds it to a device secret.',
+        pairRequestHint: 'Request pairing with this device? Pair for the first time on a trusted network: the pair secret is sent in plaintext once, and delivery starts only after they confirm.',
+        pairAcceptHint: 'Check the node ID with the other person. Pairing allows this device to deliver messages. Continue?',
+        pairRejectHint: 'Reject or cancel the pairing request with this device?',
+        pairRevokeHint: 'Remove pairing? Open mode or the allowlist may still allow delivery.',
+        pairConfirm: 'Confirm',
+        pairCancel: 'Cancel',
+        pairWorking: 'Working…',
       },
       managementLabels: {
         report: 'Local workspace reclamation',
@@ -588,6 +666,11 @@ window.__ModuleLoader__.load({
         join: 'Join',
         joining: 'Joining…',
         hint: 'Check the leader device and Room ID for namesake projects. Existing room authorization still applies.',
+        emptySteps: [
+          'Open DSH on the other machine and enable this plugin.',
+          'Put both machines on the same LAN (same subnet).',
+          'Once they create a project, reopen Discover projects from the sidebar.',
+        ],
       },
       noAgentsRail: 'No agent yet',
       sessionUnavailable: 'Could not open that session',
@@ -658,6 +741,30 @@ window.__ModuleLoader__.load({
       docArchived: 'Archived',
       docArchive: 'Archive',
       docSource: 'Source',
+      // context cards (local draft, human-confirmed sharing)
+      contextCardTitle: 'Context cards awaiting confirmation',
+      contextCardHint: 'Drafts from local sessions stay on this machine; only your confirmation shares one as a room document pinned by an announcement.',
+      contextCardEmpty: 'No context cards awaiting confirmation.',
+      contextCardRequest: 'Request a context card',
+      contextCardRequesting: 'Requesting…',
+      contextCardRequested: 'Requested; waiting for that session to draft its card…',
+      contextCardWaiting: 'Waiting',
+      contextCardPickSession: 'Pick a local session in this room',
+      contextCardNoLocal: 'No local session has joined this room yet; pull one in from the members tab first.',
+      contextCardGoal: 'Goal',
+      contextCardDecisions: 'Confirmed decisions',
+      contextCardQuestions: 'Open questions',
+      contextCardReferences: 'References',
+      contextCardAddItem: 'Add one',
+      contextCardRemoveItem: 'Remove',
+      contextCardConfirm: 'Confirm and share to room',
+      contextCardConfirming: 'Sharing…',
+      contextCardShared: 'Context card shared to the room',
+      contextCardDiscard: 'Discard draft',
+      contextCardDiscarded: 'Draft discarded',
+      contextCardFrom: 'From local session',
+      contextCardPendingBadge: 'cards pending',
+      contextCardRefresh: 'Refresh drafts',
     };
 
     /**
@@ -687,6 +794,10 @@ window.__ModuleLoader__.load({
     /* @ux-shell:center-model:end */
     /* @ux-shell:center:start */
     /* @ux-shell:center:end */
+    /* @ux-shell:digest-model:start */
+    /* @ux-shell:digest-model:end */
+    /* @ux-shell:digest:start */
+    /* @ux-shell:digest:end */
 
     /* @ux-shell:model:start */
     /* @ux-shell:model:end */
@@ -714,6 +825,8 @@ window.__ModuleLoader__.load({
     const CSS = `
 /* @ux-shell:center-styles:start */
     /* @ux-shell:center-styles:end */
+/* @ux-shell:digest-styles:start */
+    /* @ux-shell:digest-styles:end */
 /* @ux-shell:styles:start */
     /* @ux-shell:styles:end */
 /* @ux-shell:project-styles:start */
@@ -773,6 +886,8 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
 .lm-identMeta{color:var(--dsw-alias-label-secondary);font-size:11px;word-break:break-all}
 .lm-railTitle{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--dsw-alias-label-secondary)}
 .lm-nav{display:flex;flex-direction:column;gap:2px;padding:4px 0 8px}
+.lm-navGroup{font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--dsw-alias-label-secondary);padding:10px 10px 3px}
+.lm-navGroup:first-child{padding-top:2px}
 .lm-navBtn{display:flex;align-items:center;gap:8px;border:0;background:none;cursor:pointer;color:var(--dsw-alias-label-primary);font-size:13px;padding:7px 10px;border-radius:8px;text-align:left;white-space:nowrap;flex-shrink:0;transition:all .12s ease}
 .lm-navBtn:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary) 6%,var(--dsw-alias-bg-base))}
 .lm-navBtn:active{background:color-mix(in srgb,var(--dsw-alias-label-primary) 12%,var(--dsw-alias-bg-base));transform:translateY(.5px)}
@@ -784,6 +899,40 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
 .lm-railList{display:flex;flex-direction:column;gap:2px}
 .lm-railIdent{margin-top:auto;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1);border-bottom:0}
 .lm-railEmpty{font-size:12px;padding:2px 4px}
+/* Collapsed host sidebar: the rail lives in the native sidebar.workspaces
+   slot, so its width follows the host column, not the viewport. The wrapper
+   is the container-query anchor; at icon-rail widths labels hide behind
+   first-character glyphs instead of being squeezed one character per line,
+   and at every width rail text truncates with an ellipsis rather than
+   wrapping vertically. */
+.lm-railWrap{container-type:inline-size;container-name:lm-rail;flex:1;width:100%;height:100%;max-height:100%;min-width:0;min-height:0;display:flex;flex-direction:column}
+.lm-navGlyph{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;flex:none;color:var(--dsw-alias-label-secondary)}
+.lm-navBtn:hover .lm-navGlyph,.lm-navBtnActive .lm-navGlyph{color:currentColor}
+.lm-navIcon{width:16px;height:16px;display:block}
+.lm-sectionIcon{width:13px;height:13px;display:block;flex:none}
+.lm-identDot{display:none}
+.lm-rail .lm-navLabel,.lm-rail .lm-navGroup,.lm-rail .lm-sectionHead>span,.lm-rail .lm-brandTitle,.lm-rail .lm-returnLabel,.lm-rail .lm-archivedToggle,.lm-rail .lm-railEmpty,.lm-rail .lm-identName,.lm-rail .lm-identMeta,.lm-rail .lm-note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:100%}
+.lm-rail .lm-navLabel{flex:1}
+.lm-rail .lm-identMeta{word-break:normal}
+@container lm-rail (max-width:120px){
+.lm-rail{padding:10px 6px;gap:6px;overflow-x:hidden}
+.lm-rail .lm-workbenchHeader{padding:0}
+.lm-rail .lm-workbenchHeader .lm-workbenchReturn{justify-content:center;margin-bottom:0;padding:8px 2px}
+.lm-rail .lm-returnLabel,.lm-rail .lm-brand,.lm-rail .lm-versionDetails,.lm-rail .lm-versionMismatch,.lm-rail .lm-navGroup,.lm-rail .lm-navLabel,.lm-rail .lm-railSection:not(.lm-notify){display:none}
+.lm-rail .lm-nav{padding:2px 0;gap:4px}
+.lm-rail .lm-navBtn{position:relative;justify-content:center;padding:6px 2px;min-height:40px}
+.lm-rail .lm-navGlyph{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);flex:none}
+.lm-rail .lm-navIcon{width:18px;height:18px}
+.lm-rail .lm-navBtnActive .lm-navGlyph{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,var(--dsw-alias-bg-layer-2))}
+.lm-rail .lm-navCount{position:absolute;top:2px;right:2px;margin:0;min-width:14px;padding:0 3px;font-size:10px;line-height:14px}
+.lm-rail .lm-note{text-align:center}
+.lm-rail .lm-notify{padding:6px 4px}
+.lm-rail .lm-notifyText,.lm-rail .lm-notifyHint,.lm-rail .lm-notify .lm-sectionHead,.lm-rail .lm-notifyChannel,.lm-rail .lm-notifyDismiss{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lm-rail .lm-railIdent{align-items:center;padding-top:10px}
+.lm-rail .lm-railIdent>.lm-muted,.lm-rail .lm-identName,.lm-rail .lm-identMeta,.lm-rail .lm-nickRow{display:none}
+.lm-rail .lm-identDot{display:block;width:10px;height:10px;border-radius:50%;background:var(--dsw-alias-state-success-primary,var(--dsw-alias-brand-primary));flex:none}
+.lm-rail .lm-identDotOpen{background:var(--dsw-alias-state-warning-primary,var(--dsw-alias-state-error-primary))}
+}
 .lm-notify{gap:6px;padding:8px 6px;border:1px solid var(--dsw-alias-state-warn);border-radius:8px;background:var(--dsw-alias-bg-layer-1)}
 .lm-notifyItem{display:flex;flex-direction:column;gap:4px;padding:4px 0;border-top:1px solid var(--dsw-alias-border-l1)}
 .lm-notifyItem:first-of-type{border-top:0}
@@ -849,6 +998,12 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
 .lm-bubbleSystem{background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-border-l2)}
 .lm-bubbleMine{border-color:var(--dsw-alias-brand-primary)}
 .lm-bubblePlain{white-space:pre-wrap}
+.lm-messageDevice{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.lm-bubbleMeta{position:relative}
+.lm-messageCopy{opacity:0;transition:opacity .15s}
+.lm-bubbleRow:hover .lm-messageCopy,.lm-bubbleRow:focus-within .lm-messageCopy{opacity:1}
+@media (hover:none){.lm-messageCopy{opacity:1}}
+.lm-identOpen{color:var(--dsw-alias-state-warning-primary,var(--dsw-alias-state-error-primary));font-weight:600}
 .lm-composer{border:0;margin:0;min-width:0;display:flex;flex-direction:column;align-items:center;padding:0 16px 12px}
 /* Composer card, matching dsh-agent-team's composer.module.css: the shell's
    input fill, a hairline drawn by the elevation stroke rather than a border,
@@ -1096,6 +1251,29 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
 .lm-docCreate{display:flex;flex-direction:column;gap:2px}
 .lm-docConfirm{align-items:center;gap:8px;margin-top:4px}
 .lm-docRenameRow{margin-top:2px}
+.lm-cardDialog.lm-cardDialog{width:min(660px,94vw);max-width:94vw}
+.lm-cardContent{max-height:65vh;overflow:auto}
+.lm-cardFields{border:0;padding:0;margin:0;display:grid;gap:8px;min-width:0}
+.lm-cardDialog .lm-contextCardSection{padding:0;background:transparent;border:none}
+.lm-contextCardSelect{max-width:100%}
+.lm-contextCardSection{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--lmr-radius-lg,14px);background:var(--dsw-alias-bg-layer-1)}
+.lm-contextCardHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lm-contextCardTitle{margin:0;font-size:14px;font-weight:600}
+.lm-contextCardCount{font-size:11px;border-radius:999px;padding:1px 8px;background:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-label-primary-foreground)}
+.lm-contextCardHint{margin:0;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary)}
+.lm-contextCardRequestRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lm-contextCardSelect{font:inherit;font-size:12px;padding:5px 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary)}
+.lm-contextCardWaiting{font-size:12px;color:var(--dsw-alias-label-secondary)}
+.lm-contextCard{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--lmr-radius-md,10px);background:var(--dsw-alias-bg-base)}
+.lm-contextCardMeta{font-size:12px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.lm-contextCardLabel{font-size:12px;font-weight:600}
+.lm-contextCardGoal{min-height:56px}
+.lm-contextCardItemRow{display:flex;gap:6px;align-items:flex-start}
+.lm-contextCardItem{flex:1 1 auto;min-height:34px}
+.lm-contextCardRefs{display:flex;flex-direction:column;gap:4px;font-size:12px;overflow-wrap:anywhere}
+.lm-contextCardRef{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.lm-contextCardActions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lm-contextCardBadge{font-size:11px;border-radius:999px;padding:1px 8px;white-space:nowrap;background:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-label-primary-foreground)}
 `;
 
     /**
@@ -1187,8 +1365,13 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
     /* @ux-shell:history-model:end */
 
     function messageStamp(message: MeshRecord) {
-      const value = message?.at ?? message?.receivedAt ?? message?.sentAt ?? '';
-      return String(value).replace('T', ' ').slice(0, 19);
+      const value = message?.at ?? message?.receivedAt ?? message?.sentAt ?? message?.createdAt ?? message?.updatedAt;
+      if (value == null || value === '') return '';
+      const date = new Date(value);
+      if (!Number.isFinite(date.getTime())) return '';
+      const two = (n: number) => String(n).padStart(2, '0');
+      return [date.getFullYear(), two(date.getMonth() + 1), two(date.getDate())].join('-') +
+        ' ' + [date.getHours(), date.getMinutes(), date.getSeconds()].map(two).join(':');
     }
 
     /**
@@ -1534,6 +1717,71 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
         h('circle', { cx: 19, cy: 17.5, r: 2.4 }),
         h('path', { d: 'M7.3 11 16.7 7.4' }),
         h('path', { d: 'M7.3 13 16.6 16.6' }),
+      );
+    }
+
+    /**
+     * Rail navigation icons: one 16px grid, 1.5 stroke, round caps,
+     * currentColor only, so expanded and collapsed rails share one set.
+     * Manage uses a pulse line rather than a gear: the pane is mostly
+     * identity/diagnostics, and a gear would promise settings it lacks.
+     */
+    const NAV_ICON_PATHS: Record<string, any[]> = {
+      home: [
+        h('rect', { x: 2.5, y: 2.5, width: 4.5, height: 4.5, rx: 1.2 }),
+        h('rect', { x: 9, y: 2.5, width: 4.5, height: 4.5, rx: 1.2 }),
+        h('rect', { x: 2.5, y: 9, width: 4.5, height: 4.5, rx: 1.2 }),
+        h('rect', { x: 9, y: 9, width: 4.5, height: 4.5, rx: 1.2 }),
+      ],
+      digest: [
+        h('path', { d: 'M13.2 8a5.2 5.2 0 1 1-1.6-3.7' }),
+        h('path', { d: 'M13.4 1.9v2.7h-2.7' }),
+        h('path', { d: 'M8 5.4V8l1.9 1.3' }),
+      ],
+      todos: [
+        h('rect', { x: 3.5, y: 2.5, width: 9, height: 11, rx: 1.5 }),
+        h('path', { d: 'm5.8 8.2 1.7 1.7 3-3.6' }),
+      ],
+      inbox: [
+        h('path', { d: 'M2.5 9.8 4.2 3.5h7.6l1.7 6.3v2.4a1.3 1.3 0 0 1-1.3 1.3H3.8a1.3 1.3 0 0 1-1.3-1.3Z' }),
+        h('path', { d: 'M2.5 9.8h3.2l1.1 1.6h2.4l1.1-1.6h3.2' }),
+      ],
+      network: [
+        h('circle', { cx: 3.5, cy: 8, r: 1.7 }),
+        h('circle', { cx: 12.5, cy: 4, r: 1.7 }),
+        h('circle', { cx: 12.5, cy: 12, r: 1.7 }),
+        h('path', { d: 'M5.1 7.2 10.9 4.8M5.1 8.8l5.8 2.4' }),
+      ],
+      discover: [
+        h('circle', { cx: 8, cy: 8, r: 5.7 }),
+        h('path', { d: 'm10.6 5.4-1.5 3.7-3.7 1.5 1.5-3.7Z' }),
+        h('circle', { cx: 8, cy: 8, r: 0.4, fill: 'currentColor', stroke: 'none' }),
+      ],
+      manage: [h('path', { d: 'M1.8 8h2.9l1.8-4.2 2.8 8.4 1.8-4.2h3.1' })],
+      projects: [
+        h('path', { d: 'M2.5 4.2a1.2 1.2 0 0 1 1.2-1.2h2.6l1.6 2h4.4a1.2 1.2 0 0 1 1.2 1.2v5.3a1.2 1.2 0 0 1-1.2 1.2H3.7a1.2 1.2 0 0 1-1.2-1.2Z' }),
+      ],
+      agents: [
+        h('rect', { x: 3, y: 5, width: 10, height: 7.5, rx: 2 }),
+        h('path', { d: 'M8 5V2.8M8 2.8h.01' }),
+        h('path', { d: 'M5.8 8.8h.01M10.2 8.8h.01M6.2 10.8h3.6' }),
+      ],
+    };
+    function NavIcon(props: MeshRecord) {
+      return h(
+        'svg',
+        {
+          className: props.className ?? 'lm-navIcon',
+          'aria-hidden': true,
+          focusable: false,
+          viewBox: '0 0 16 16',
+          fill: 'none',
+          stroke: 'currentColor',
+          strokeWidth: 1.5,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+        },
+        ...(NAV_ICON_PATHS[props.name] ?? []),
       );
     }
 
@@ -1918,7 +2166,10 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
         },
         h(
           'div',
-          { className: 'lm-bubbleMeta' },
+          {
+            className: 'lm-bubbleMeta',
+            title: props.messageRow?.deviceLabel || undefined,
+          },
           props.messageRow?.continuation
             ? null
             : h(
@@ -1939,7 +2190,14 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
               ),
           props.messageRow?.continuation
             ? null
-            : h('span', { className: 'lm-messageDevice' }, props.messageRow?.deviceLabel || '来源设备未知'),
+            : h(
+                  'span',
+                  {
+                    className: 'lm-messageDevice',
+                    title: props.messageRow?.deviceLabel || '来源设备未知',
+                  },
+                  props.messageRow?.deviceLabel || '来源设备未知',
+                ),
           h(
             'time',
             {
@@ -2181,6 +2439,31 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
       const [deliveriesOpen, setDeliveriesOpen] = React.useState(false);
       const [deliveries, setDeliveries] = React.useState({ status: 'idle', rows: [], reason: '' });
       const deliverySequence = React.useRef(0);
+      // Context-card drafts awaiting this person's confirmation. Drafts are
+      // local-only; confirming shares one as a pinned shared document.
+      const [cardState, setCardState] = React.useState({
+        status: 'loading',
+        drafts: [],
+        requests: [],
+        localMembers: [],
+        reason: '',
+      });
+      const [cardEdits, setCardEdits] = React.useState({});
+      const [cardsOpen, setCardsOpen] = React.useState(Boolean(props.initialDraft));
+      const agentPreference = 'dsh.lanmesh.representative.' + props.nodeId + '.' + roomId;
+      const [cardSession, setCardSession] = React.useState(() => {
+        try { return localStorage.getItem(agentPreference) || ''; } catch { return ''; }
+      });
+      const pickedAgent = cardState.localMembers.find((m: MeshRecord) => m.sessionId === cardSession)
+        ?? cardState.localMembers.find((m: MeshRecord) => m.live)
+        ?? cardState.localMembers[0];
+      const selectedSession = String(pickedAgent?.sessionId ?? '');
+      const chooseAgent = (id: string) => {
+        setCardSession(id);
+        try { localStorage.setItem(agentPreference, id); } catch { /* Session-only preference. */ }
+      };
+      const [cardBusy, setCardBusy] = React.useState('');
+      const cardSequence = React.useRef(0);
       React.useEffect(
         () => () => {
           deliverySequence.current += 1;
@@ -2236,6 +2519,116 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
       React.useEffect(() => {
         loadList();
       }, [loadList]);
+
+      const loadCards = React.useCallback(async () => {
+        const sequence = ++cardSequence.current;
+        try {
+          const value = await call('contextCardDrafts', { roomId });
+          if (sequence !== cardSequence.current) return;
+          const drafts = Array.isArray(value?.drafts) ? value.drafts : [];
+          setCardState({
+            status: 'ready',
+            drafts,
+            requests: Array.isArray(value?.requests) ? value.requests : [],
+            localMembers: Array.isArray(value?.localMembers) ? value.localMembers : [],
+            reason: '',
+          });
+          // Seed edit fields for new drafts; never clobber typing on a poll.
+          setCardEdits((current: MeshRecord) => {
+            const next = { ...current };
+            for (const draft of drafts)
+              if (!next[draft.draftId])
+                next[draft.draftId] = {
+                  goal: String(draft.goal ?? ''),
+                  decisions: [...(draft.decisions ?? [])],
+                  openQuestions: [...(draft.openQuestions ?? [])],
+                  references: [...(draft.references ?? [])],
+                };
+            return next;
+          });
+        } catch (error) {
+          if (sequence === cardSequence.current)
+            setCardState((current: MeshRecord) => ({
+              ...current,
+              status: 'error',
+              reason: errorText(error),
+            }));
+        }
+      }, [call, roomId]);
+
+      React.useEffect(() => {
+        if (props.readOnly) return;
+        loadCards();
+        const timer = (cardsOpen || !DshModal) ? setInterval(loadCards, 5000) : undefined;
+        return () => {
+          cardSequence.current += 1;
+          clearInterval(timer);
+        };
+      }, [loadCards, cardsOpen, props.readOnly, props.pendingCount]);
+
+      const editCard = (draftId: string, patch: MeshRecord) =>
+        setCardEdits((current: MeshRecord) => ({
+          ...current,
+          [draftId]: { ...current[draftId], ...patch },
+        }));
+
+      const requestCard = async () => {
+        const sessionId = selectedSession;
+        if (sessionId === '' || cardBusy || !pickedAgent?.live) return;
+        chooseAgent(sessionId);
+        setCardBusy('request');
+        try {
+          await call('contextCardRequest', { roomId, sessionId });
+          flash(COPY.contextCardRequested, false);
+          await loadCards();
+        } catch (error) {
+          flash(`${COPY.error}: ${errorText(error)}`, true);
+        } finally {
+          setCardBusy('');
+        }
+      };
+
+      const confirmCard = async (draft: MeshRecord) => {
+        const draftId = String(draft.draftId ?? '');
+        const edits = cardEdits[draftId] ?? draft;
+        setCardBusy(`confirm-${draftId}`);
+        try {
+          await call('contextCardConfirm', {
+            draftId,
+            edits: {
+              goal: edits.goal,
+              decisions: (edits.decisions ?? []).filter((item: string) => item.trim() !== ''),
+              openQuestions: (edits.openQuestions ?? []).filter((item: string) => item.trim() !== ''),
+              references: edits.references ?? [],
+            },
+          });
+          flash(COPY.contextCardShared, false);
+          await loadCards();
+          await loadList();
+          props.onChanged?.();
+        } catch (error) {
+          // Leader offline and friends: the draft stays pending, edits kept.
+          flash(`${COPY.error}: ${errorText(error)}`, true);
+          await loadCards();
+        } finally {
+          setCardBusy('');
+        }
+      };
+
+      const discardCard = async (draft: MeshRecord) => {
+        const draftId = String(draft.draftId ?? '');
+        setCardBusy(`discard-${draftId}`);
+        try {
+          await call('contextCardDiscard', { draftId });
+          flash(COPY.contextCardDiscarded, false);
+          await loadCards();
+          props.onChanged?.();
+        } catch (error) {
+          flash(`${COPY.error}: ${errorText(error)}`, true);
+        } finally {
+          setCardBusy('');
+        }
+      };
 
       /**
        * Read one document (optionally one of its revisions).
@@ -2305,6 +2698,13 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
         },
         [readDocument],
       );
+
+      React.useEffect(() => {
+        if (props.initialDocument) {
+          setSelectedId(props.initialDocument);
+          openDocument(props.initialDocument);
+        }
+      }, [props.initialDocument, openDocument]);
 
       const loadHistory = React.useCallback(
         async (cursor: any) => {
@@ -2600,7 +3000,7 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
         stateLine !== null
           ? stateLine
           : list.documents.length === 0
-            ? h('div', { className: 'lm-muted lm-docListState' }, COPY.docEmpty)
+            ? h('div', { className: 'lm-muted lm-docListState' }, '文档列表 · 0')
             : h(
                 'div',
                 { className: 'lm-docList' },
@@ -2620,7 +3020,7 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
                     h('span', { className: 'lm-docRowTitle' }, String(row.title ?? '')),
                     h('span', { className: 'lm-docRowHead' }, shortId(row.headRevisionId)),
                     h('span', { className: 'lm-docRowAuthor' }, String(row.authorName ?? '')),
-                    row.relatedTaskId === undefined || row.relatedTaskId === ''
+                    typeof row.relatedTaskId !== 'string' || !row.relatedTaskId.trim()
                       ? null
                       : h('span', { className: 'lm-docRowTask' }, `${COPY.docTask} ${shortId(row.relatedTaskId)}`),
                     typeof row.conflictCount === 'number' && row.conflictCount > 0
@@ -2953,7 +3353,8 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
               : h(
                   'span',
                   { className: 'lm-docMeta' },
-                  `${COPY.docAuthor} ${String(view.revision.authorName ?? '')} · ${COPY.docUpdated} ${messageStamp(view.revision)}`,
+                  [view.revision.authorName && COPY.docAuthor + ' ' + view.revision.authorName,
+                   messageStamp(view.revision) && COPY.docUpdated + ' ' + messageStamp(view.revision)].filter(Boolean).join(' · '),
                 ),
           ),
           h(
@@ -3127,7 +3528,7 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
           h(
             'p',
             { className: 'lm-docsSubtitle' },
-            '房间内共享的 Markdown 文档 · 版本、提案与历史由服务端账本确认',
+            '项目成员可阅读文档、提交修改并引用指定版本。',
           ),
         ),
         h(
@@ -3217,6 +3618,11 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
       const toolbarBlock = h(
         'div',
         { className: 'lm-docsToolbar' },
+        !props.readOnly && DshModal ? h('button', {
+          type: 'button', className: 'lm-btn lm-btnSmall lm-openCards', 'aria-haspopup': 'dialog',
+          onClick: () => setCardsOpen(true),
+        }, cardState.drafts.length ? '待确认上下文卡 · ' + cardState.drafts.length
+          : cardState.requests.length ? '上下文卡 · 等待生成' : '整理上下文') : null,
         deliveriesToggle,
         view.offline
           ? h('span', { className: 'lm-muted lm-note lm-docsOffline' }, '当前显示本机缓存，恢复连接后同步。')
@@ -3305,14 +3711,10 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
           null,
           hasList
             ? '左侧是房间内的共享文档。选中后可阅读当前版本、提交修改提案、查看历史，或把当前版本设为对话上下文。'
-            : '新建或导入一份 Markdown；提案经 Leader 确认后才会成为房间的共享版本。',
+            : '可以新建或导入 Markdown，也可以让本机 Agent 整理目标、决策和待解决的问题。',
         ),
-        canCreate === true && createOpen === false
-          ? h(
-              'button',
-              { type: 'button', className: 'lm-btn lm-btnPrimary', onClick: () => setCreateOpen(true) },
-              COPY.docNew,
-            )
+        !hasList && !props.readOnly && DshModal
+          ? h('button', { type: 'button', className: 'lm-btn', onClick: () => setCardsOpen(true) }, '让本机 Agent 整理摘要')
           : null,
       );
 
@@ -3322,10 +3724,223 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
         detailBlock === null ? emptyDetailBlock : detailBlock,
       );
 
+      const cardItemRows = (draft: MeshRecord, field: string, label: string) => {
+        const draftId = String(draft.draftId ?? '');
+        const items: string[] = cardEdits[draftId]?.[field] ?? draft[field] ?? [];
+        return h(
+          'div',
+          { className: 'lm-contextCardField' },
+          h('div', { className: 'lm-contextCardLabel' }, label),
+          ...items.map((item: string, index: number) =>
+            h(
+              'div',
+              { key: `${field}-${index}`, className: 'lm-contextCardItemRow' },
+              h('textarea', {
+                className: 'lm-textarea lm-textareaShort lm-contextCardItem',
+                value: item,
+                'aria-label': `${label} ${index + 1}`,
+                onChange: (event: any) =>
+                  editCard(draftId, {
+                    [field]: items.map((row: string, at: number) => (at === index ? event.target.value : row)),
+                  }),
+              }),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'lm-btn lm-btnSmall lm-contextCardRemoveItem',
+                  onClick: () =>
+                    editCard(draftId, { [field]: items.filter((_: string, at: number) => at !== index) }),
+                },
+                COPY.contextCardRemoveItem,
+              ),
+            ),
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'lm-btn lm-btnSmall lm-contextCardAddItem',
+              onClick: () => editCard(draftId, { [field]: [...items, ''] }),
+            },
+            COPY.contextCardAddItem,
+          ),
+        );
+      };
+
+      const contextCardBlock = props.readOnly || (DshModal && !cardsOpen)
+        ? null
+        : h(
+            'section',
+            { className: 'lm-contextCardSection', 'aria-label': COPY.contextCardTitle },
+            h(
+              'div',
+              { className: 'lm-contextCardHead' },
+              h('h3', { className: 'lm-contextCardTitle' }, DshModal ? '本机 Agent' : COPY.contextCardTitle),
+              cardState.drafts.length > 0
+                ? h('span', { className: 'lm-contextCardCount' }, String(cardState.drafts.length))
+                : null,
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'lm-btn lm-btnSmall lm-contextCardRefresh',
+                  onClick: loadCards,
+                },
+                COPY.contextCardRefresh,
+              ),
+            ),
+            h('p', { className: 'lm-contextCardHint' }, '生成的草稿只保存在本机。请先核对目标、决策、问题和引用，确认后项目成员才能看到。'),
+            cardsOpen && noticeBad && notice ? h('div', { role: 'alert', className: 'lm-error' }, notice) : null,
+            cardState.status === 'error'
+              ? h('div', { className: 'lm-error lm-note lm-contextCardError' }, cardState.reason)
+              : null,
+            h(
+              'div',
+              { className: 'lm-contextCardRequestRow' },
+              cardState.localMembers.length === 0
+                ? h('span', { className: 'lm-muted lm-note' },
+                    cardState.status === 'loading' ? '正在读取本机会话…' : '还没有本机 Agent 加入这个项目。',
+                    props.onMembers && cardState.status === 'ready' ? h('button', {
+                      className: 'lm-btn lm-btnSmall', type: 'button', onClick: props.onMembers,
+                    }, '去成员页添加') : null)
+                : h(
+                    'select',
+                    {
+                      className: 'lm-contextCardSelect',
+                      'aria-label': COPY.contextCardPickSession,
+                      value: selectedSession,
+                      onChange: (event: any) => chooseAgent(event.target.value),
+                    },
+                    ...cardState.localMembers.map((member: MeshRecord) =>
+                      h(
+                        'option',
+                        { key: member.sessionId, value: member.sessionId },
+                        `${member.title || member.name || member.sessionId}${member.live ? '' : '（离线）'}`,
+                      ),
+                    ),
+                  ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'lm-btn lm-btnSmall lm-contextCardRequestBtn',
+                  disabled: Boolean(cardBusy) || !pickedAgent?.live || cardState.status !== 'ready',
+                  onClick: requestCard,
+                },
+                cardBusy === 'request' ? COPY.contextCardRequesting : COPY.contextCardRequest,
+              ),
+            ),
+            pickedAgent && !pickedAgent.live ? h('p', { className: 'lm-contextCardHint' }, '该会话离线，请先在 DSH 打开它，或选择在线会话。') : null,
+            ...cardState.requests.map((row: MeshRecord) =>
+              h(
+                'div',
+                { key: `${row.sessionId}-${row.requestedAt}`, className: 'lm-contextCardWaiting' },
+                `${COPY.contextCardWaiting}：${row.sessionTitle || row.sessionId} · ${messageStamp({ at: row.requestedAt })}`,
+              ),
+            ),
+            cardState.status === 'ready' && cardState.drafts.length === 0
+              ? h('div', { className: 'lm-muted lm-note lm-contextCardEmpty' }, COPY.contextCardEmpty)
+              : null,
+            ...[...cardState.drafts].sort((a, b) => Number(b.draftId === props.initialDraft) - Number(a.draftId === props.initialDraft)).map((draft: MeshRecord) => {
+              const draftId = String(draft.draftId ?? '');
+              const edits = cardEdits[draftId] ?? draft;
+              const references: MeshRecord[] = edits.references ?? [];
+              return h(
+                'article',
+                { key: draftId, className: 'lm-contextCard' },
+                h(
+                  'div',
+                  { className: 'lm-contextCardMeta' },
+                  `${COPY.contextCardFrom}「${draft.sessionTitle || draft.authorKey || ''}${
+                    draft.workspace ? ` · ${draft.workspace}` : ''
+                  }」· ${messageStamp({ at: draft.createdAt })}`,
+                ),
+                draft.sharedDocumentId ? h('p', { role: 'status' }, '文档已经共享，项目公告尚未发出。可重试公告，无需再次创建文档。') : null,
+                h('fieldset', { className: 'lm-cardFields', disabled: Boolean(cardBusy || draft.sharedDocumentId) },
+                h('div', { className: 'lm-contextCardLabel' }, COPY.contextCardGoal),
+                h('textarea', {
+                  className: 'lm-textarea lm-contextCardGoal',
+                  value: String(edits.goal ?? ''),
+                  'aria-label': COPY.contextCardGoal,
+                  onChange: (event: any) => editCard(draftId, { goal: event.target.value }),
+                }),
+                cardItemRows(draft, 'decisions', COPY.contextCardDecisions),
+                cardItemRows(draft, 'openQuestions', COPY.contextCardQuestions),
+                references.length === 0
+                  ? null
+                  : h(
+                      'div',
+                      { className: 'lm-contextCardField' },
+                      h('div', { className: 'lm-contextCardLabel' }, COPY.contextCardReferences),
+                      h(
+                        'div',
+                        { className: 'lm-contextCardRefs' },
+                        ...references.map((ref: MeshRecord, index: number) =>
+                          h(
+                            'div',
+                            { key: `${ref.kind}-${index}`, className: 'lm-contextCardRef' },
+                            h(
+                              'span',
+                              null,
+                              `[${ref.kind}] ${ref.label}${ref.path ? ` · ${ref.path}` : ''}${
+                                ref.documentId ? ` · ${ref.documentId}${ref.revisionId ? `@${ref.revisionId}` : ''}` : ''
+                              }`,
+                            ),
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'lm-btn lm-btnSmall lm-contextCardRemoveRef',
+                                onClick: () =>
+                                  editCard(draftId, {
+                                    references: references.filter((_: MeshRecord, at: number) => at !== index),
+                                  }),
+                              },
+                              COPY.contextCardRemoveItem,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ),
+                h('p', { className: 'lm-contextCardHint' }, '分享给「' + (props.roomName || roomId) + '」全体成员 · 共享文档和项目公告'),
+                h(
+                  'div',
+                  { className: 'lm-contextCardActions' },
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'lm-btn lm-btnPrimary lm-btnSmall lm-contextCardConfirmBtn',
+                      disabled: Boolean(cardBusy) || cardState.status !== 'ready',
+                      onClick: () => confirmCard(draft),
+                    },
+                    cardBusy === `confirm-${draftId}` ? COPY.contextCardConfirming : draft.sharedDocumentId ? '重试公告' : COPY.contextCardConfirm,
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'lm-btn lm-btnSmall lm-contextCardDiscardBtn',
+                      disabled: Boolean(cardBusy || draft.sharedDocumentId) || cardState.status !== 'ready',
+                      onClick: () => discardCard(draft),
+                    },
+                    COPY.contextCardDiscard,
+                  ),
+                ),
+              );
+            }),
+          );
+
       return h(
         'div',
         { className: 'lm-docsPane' },
         headerBlock,
+        DshModal && contextCardBlock ? h(DshModal, {
+          open: true, title: '整理上下文 · ' + (props.roomName || roomId), closeLabel: '关闭',
+          onClose: () => setCardsOpen(false), className: 'lm-cardDialog', contentClassName: 'lm-cardContent',
+        }, contextCardBlock) : contextCardBlock,
         notice === '' ? null : h('div', { className: noticeBad ? 'lm-error lm-note' : 'lm-ok lm-note' }, notice),
         toolbarBlock,
         h('div', { className: 'lm-docsBody' }, sidebarBlock, mainBlock),
@@ -3390,8 +4005,9 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
         try {
           const value = await call('roomSay', { room: roomId + '#discussion/' + topic, text: draft.trim() });
           onDraft('');
-          const failed = value?.delivered?.find((row: MeshRecord) => row.ok === false);
-          setError(failed ? failed.error || COPY.deliverFailed : '');
+          const failed = value?.delivered?.find((row: MeshRecord) => !row.ok && !row.queued)
+            ?? value?.delivered?.find((row: MeshRecord) => row.ok === false);
+          setError(failed?.queued ? '消息已保存，等待自动补发。' : failed ? failed.error || COPY.deliverFailed : '');
           await onRefresh();
         } catch (e) {
           setError(errorText(e));
@@ -3709,8 +4325,14 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
        * deliberately per-mount: docs/ui-contract.md keeps it out of
        * localStorage so two rooms never share a remembered tab.
        */
-      const initialTab = props.workTarget && !props.workTarget.compose ? 'tasks' : 'chat';
+      const initialTab =
+        props.workTarget && ['chat', 'docs', 'tasks', 'members'].includes(props.workTarget.tab)
+          ? props.workTarget.tab
+          : props.workTarget && !props.workTarget.compose && props.workTarget.id
+            ? 'tasks'
+            : 'chat';
       const [panelTab, setPanelTab] = React.useState(initialTab);
+      const [documentTarget, setDocumentTarget] = React.useState(() => props.workTarget ?? {});
       React.useEffect(() => setPanelTab(initialTab), [roomId]);
 
       const flash = React.useCallback((text: string, bad: any) => {
@@ -4419,9 +5041,12 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
           }
           if (discussionMode && draftLifetime.current.alive) setOpenTopic({ roomId, id: sayArgs.messageId });
           const delivered = Array.isArray(value?.delivered) ? value.delivered : [];
-          const failed = delivered.filter((row: MeshRecord) => row.ok !== true);
+          const failed = delivered.filter((row: MeshRecord) => row.ok !== true)
+            .sort((a: MeshRecord, b: MeshRecord) => Number(!!a.queued) - Number(!!b.queued));
           if (draftLifetime.current.alive) {
-            if (failed.length > 0)
+            if (failed.length && failed.every((row: MeshRecord) => row.queued))
+              flash('已保存，' + failed.length + ' 台设备等待自动补发。', false);
+            else if (failed.length > 0)
               flash(`${COPY.deliverFailed}: ${failed[0].name ?? ''} ${failed[0].error ?? ''}`, true);
             else if (sayArgs.mentions?.length && delivered.some((r: MeshRecord) => r.local && r.woken === false))
               flash(sayArgs.wakeLocal ? '消息已保存，未能唤醒本机 Agent。请检查会话和模型。' : '消息已保存，本机 Agent 未唤醒。普通对话中可从 @ 菜单选择单个本机 Agent 后直接发送。', true);
@@ -4539,9 +5164,12 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
             ...(Object.keys(contextSelection).length ? { contextSelection } : {}),
           });
           const delivered = Array.isArray(value?.delivered) ? value.delivered : [];
-          const failed = delivered.filter((row: MeshRecord) => row.ok !== true);
+          const failed = delivered.filter((row: MeshRecord) => row.ok !== true)
+            .sort((a: MeshRecord, b: MeshRecord) => Number(!!a.queued) - Number(!!b.queued));
           if (draftLifetime.current.alive) {
-            if (failed.length > 0)
+            if (failed.length && failed.every((row: MeshRecord) => row.queued))
+              flash('已保存，' + failed.length + ' 台设备等待自动补发。', false);
+            else if (failed.length > 0)
               flash(`${COPY.deliverFailed}: ${failed[0].name ?? ''} ${failed[0].error ?? ''}`, true);
             else flash(COPY.assigned, false);
           }
@@ -4905,6 +5533,10 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
                               className: 'lm-btn lm-btnSmall lm-btnPrimary lm-assignBtn',
                               style: { marginTop: '6px' },
                               disabled: busy === 'assign' || !!draftRecord.taskPending,
+                              title:
+                                busy === 'assign' || draftRecord.taskPending
+                                  ? '上一项任务还在分配中'
+                                  : undefined,
                               onClick: doAssign,
                             },
                             busy === 'assign' || draftRecord.taskPending ? COPY.assigning : COPY.assignAction,
@@ -5036,7 +5668,10 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
           prefix: roomTabPrefix,
           tasks: tasks.length + (detail.projects?.length ?? 0),
           members: members.length,
-          onSelect: setPanelTab,
+          onSelect: (tab: string) => {
+            if (tab !== panelTab) setDocumentTarget({});
+            setPanelTab(tab);
+          },
           labels: { chat: COPY.chatTab, docs: COPY.docsTab, tasks: COPY.tasksLabel, members: '成员' },
         }),
         memberContent,
@@ -5053,6 +5688,12 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
               },
               h(DocumentsPane, {
                 key: `docs-${roomId}`,
+                initialDocument: documentTarget.documentId,
+                initialDraft: documentTarget.draftId,
+                nodeId: props.self?.nodeId,
+                roomName: props.room?.name,
+                pendingCount: props.pendingCount,
+                onMembers: () => setPanelTab('members'),
                 contextDocuments,
                 onContextSelect: (ref: MeshRecord) =>
                   setContextDocuments((rows: MeshRecord[]) =>
@@ -5734,6 +6375,11 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
                   h(
                     'div',
                     { className: 'lm-composerToolbar' },
+                    viewer.isMember && !roomArchived ? h('button', {
+                      className: 'lm-btn lm-btnSmall lm-roomSummary', type: 'button',
+                      title: '让本机 Agent 整理摘要，确认后分享给项目成员',
+                      onClick: () => { setDocumentTarget({ draftId: '*' }); setPanelTab('docs'); },
+                    }, props.pendingCount ? '待确认摘要 · ' + props.pendingCount : '整理上下文') : null,
                     h(
                       'button',
                       {
@@ -5816,7 +6462,14 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
                           busy === 'say' ||
                           viewer.isMember !== true ||
                           attachmentRows.some((row: MeshRecord) => row.status !== 'ready'),
-                        title: busy === 'say' ? COPY.saying : sendLabel,
+                        title:
+                          busy === 'say'
+                            ? COPY.saying
+                            : viewer.isMember !== true
+                              ? '你还不是这个房间的成员，不能发送'
+                              : attachmentRows.some((row: MeshRecord) => row.status !== 'ready')
+                                ? '附件还没准备好，稍等一下'
+                                : launchError || sendLabel,
                         'aria-label': busy === 'say' ? COPY.saying : sendLabel,
                         onClick: () => doSay(),
                       },
@@ -5880,6 +6533,39 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
      * @param {object} props - identity, nav state and handlers.
      * @returns {object} rail element.
      */
+    /**
+     * Identity-area security line: pairing mode first, then the legacy
+     * passcode/open wording. Pending pairing requests always warn, whatever
+     * the mode, so a request is never silently waiting.
+     */
+    function securityText(self: MeshRecord) {
+      const security = self?.security;
+      if (security?.mode === 'required') {
+        const parts = [
+          COPY.pairingRequired,
+          `${COPY.pairingPairedCount} ${security.pairedCount ?? 0} ${COPY.pairingDevicesUnit}`,
+        ];
+        if (security.pendingIn > 0) parts.push(`${COPY.pairingPendingCount} ${security.pendingIn}`);
+        return parts.join(' · ');
+      }
+      if (self?.allowlisted) return prefersChinese() ? '已限制投递 · 白名单' : 'Allowlist enabled';
+      if (security?.pendingIn > 0)
+        return `${self.secured ? COPY.secured : COPY.open} · ${COPY.pairingPendingCount} ${security.pendingIn}`;
+      return self.secured ? COPY.secured : COPY.open;
+    }
+    function securityHint(self: MeshRecord) {
+      if (self?.security?.pendingIn > 0) return COPY.pairingPendingHint;
+      if (self?.security?.mode === 'required') return COPY.pairingRequiredHint;
+      if (self?.allowlisted && !self.secured)
+        return prefersChinese() ? '未配对设备仅限白名单内设备，未配置共享口令。' : 'Unpaired devices must be allowlisted. No shared secret set.';
+      return self.secured ? COPY.securedHint : COPY.openHint;
+    }
+    function securityWarn(self: MeshRecord) {
+      if (self?.security?.pendingIn > 0) return true;
+      if (self?.security?.mode === 'required') return false;
+      return !self.secured;
+    }
+
     function Rail(props: MeshRecord) {
       const rooms = Array.isArray(props.rooms) ? props.rooms : [];
       const agents = Array.isArray(props.agents) ? props.agents : [];
@@ -5935,12 +6621,18 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
       const navCount = (view: any) => {
         if (view === 'inbox') return typeof props.unreadInbox === 'number' ? props.unreadInbox : 0;
         if (view === 'todos') return props.taskTotal ?? 0;
+        if (view === 'digest') return props.digestTotal ?? 0;
         return 0;
       };
       const unreadOf = (roomId: string) => props.unreadMap?.[roomId] ?? 0;
       const displayName = props.self?.selfName || props.self?.name || COPY.selfOption;
       const nickName = (props.selfNickname ?? '').trim();
+      // The wrapper anchors the container query that turns this rail into an
+      // icon rail when the host sidebar collapses; see .lm-railWrap in CSS.
       return h(
+        'div',
+        { className: 'lm-railWrap' },
+        h(
         'div',
         { className: 'lm-rail' },
         h(WorkbenchHeader, {
@@ -5956,7 +6648,14 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
 
         props.railNotice === ''
           ? null
-          : h('div', { className: props.railNoticeBad ? 'lm-error lm-note' : 'lm-ok lm-note' }, props.railNotice),
+          : h(
+              'div',
+              {
+                className: props.railNoticeBad ? 'lm-error lm-note' : 'lm-ok lm-note',
+                title: props.railNotice,
+              },
+              props.railNotice,
+            ),
 
         // Notifications that found several local channels wait here for a
         // human to pick one. One channel sends automatically (no pending row).
@@ -6002,25 +6701,35 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
         h(
           'div',
           { className: 'lm-nav' },
-          NAV_ORDER.map((view) =>
-            h(
-              'button',
-              {
-                key: view.id,
-                type: 'button',
-                className:
-                  props.view === view.id
-                    ? `lm-navBtn lm-navBtnActive lm-nav-${view.id}`
-                    : `lm-navBtn lm-nav-${view.id}`,
-                title: view.label(),
-                onClick: () => props.onNav(view.id),
-              },
-              h('span', null, view.label()),
-              ['inbox', 'todos'].includes(view.id)
-                ? h('span', { className: 'lm-navCount' }, String(navCount(view.id)))
-                : null,
+          ...NAV_GROUPS.flatMap((group) => [
+            h('div', { key: 'group-' + group.id, className: 'lm-navGroup', 'aria-hidden': 'true' }, group.label()),
+            ...NAV_ORDER.filter((view) => view.group === group.id).map((view) =>
+              h(
+                'button',
+                {
+                  key: view.id,
+                  type: 'button',
+                  className:
+                    props.view === view.id
+                      ? `lm-navBtn lm-navBtnActive lm-nav-${view.id}`
+                      : `lm-navBtn lm-nav-${view.id}`,
+                  title: view.label(),
+                  'aria-label': view.label(),
+                  onClick: () => props.onNav(view.id),
+                },
+                h(
+                  'span',
+                  { className: 'lm-navGlyph', 'aria-hidden': 'true' },
+                  h(NavIcon, { name: view.id }),
+                ),
+                h('span', { className: 'lm-navLabel' }, view.label()),
+                ['inbox', 'todos', 'digest'].includes(view.id) && navCount(view.id) > 0
+                  ? h('span', { className: 'lm-navCount' }, String(navCount(view.id)))
+                  : null,
+              ),
             ),
-          ),
+            ...(group.id === 'network'
+              ? [
           // Kept in the top nav group on purpose: the host renders a fixed
           // account menu over the bottom of the sidebar. Anchoring this entry
           // at the top keeps it clickable at every viewport height (especially
@@ -6030,6 +6739,8 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
             {
               type: 'button',
               className: 'lm-navBtn lm-discoverTrigger',
+              title: COPY.discoverProjects,
+              'aria-label': COPY.discoverProjects,
               ref: discoverTriggerRef,
               'aria-expanded': showDiscover,
               'aria-controls': 'lm-discover-projects',
@@ -6038,9 +6749,17 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
                 setShowDiscover((value: any) => !value);
               },
             },
-            h('span', null, COPY.discoverProjects),
+            h(
+              'span',
+              { className: 'lm-navGlyph', 'aria-hidden': 'true' },
+              h(NavIcon, { name: 'discover' }),
+            ),
+            h('span', { className: 'lm-navLabel' }, COPY.discoverProjects),
             h('span', { className: 'lm-navCount' }, String(discoverProjectsView(joinable).length)),
           ),
+                ]
+              : []),
+          ]),
         ),
 
         h(
@@ -6049,6 +6768,7 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
           h(
             'div',
             { className: 'lm-sectionHead lm-projectsToggle' },
+            h(NavIcon, { name: 'projects', className: 'lm-sectionIcon' }),
             h('span', null, `${COPY.projects} (${rooms.length})`),
             h(
               'button',
@@ -6184,6 +6904,13 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
                       unreadOf(room.id) > 0
                         ? h('span', { className: 'lm-roomUnread' }, String(unreadOf(room.id)))
                         : null,
+                      (props.contextCardPending?.[room.id] ?? 0) > 0
+                        ? h(
+                            'span',
+                            { className: 'lm-contextCardBadge' },
+                            `${COPY.contextCardPendingBadge} ${props.contextCardPending[room.id]}`,
+                          )
+                        : null,
                     ),
                     h(
                       'details',
@@ -6315,6 +7042,7 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
           h(
             'div',
             { className: 'lm-sectionHead lm-agentsToggle' },
+            h(NavIcon, { name: 'agents', className: 'lm-sectionIcon' }),
             h('span', null, `${COPY.agents} (${agents.length})`),
             h(
               'button',
@@ -6360,7 +7088,19 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
 
         h(
           'div',
-          { className: 'lm-ident lm-railIdent' },
+          {
+            className: 'lm-ident lm-railIdent',
+            title: `${COPY.identity} · ${nickName !== '' ? nickName : displayName}${
+              props.self === undefined ? '' : ` · ${securityText(props.self)}`
+            }`,
+          },
+          h('span', {
+            className:
+              props.self !== undefined && securityWarn(props.self)
+                ? 'lm-identDot lm-identDotOpen'
+                : 'lm-identDot',
+            'aria-hidden': 'true',
+          }),
           h('span', { className: 'lm-muted' }, COPY.identity),
           h(
             'span',
@@ -6375,8 +7115,11 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
             ? null
             : h(
                 'span',
-                { className: 'lm-identMeta' },
-                `${props.self.nodeId} · ${COPY.port} ${props.self.port} · ${props.self.secured ? COPY.secured : COPY.open}`,
+                {
+                  className: securityWarn(props.self) ? 'lm-identMeta lm-identOpen' : 'lm-identMeta',
+                  title: `${props.self.nodeId} · ${COPY.port} ${props.self.port} · ${securityHint(props.self)}`,
+                },
+                securityText(props.self),
               ),
           editingNick === true
             ? h(
@@ -6404,6 +7147,7 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
               )
             : null,
         ),
+        ),
       );
     }
 
@@ -6411,12 +7155,20 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
      * The rail navigation entries, in display order. Each maps to a right pane
      * view; a selected room shows live instead of a pane (handled in MeshPanel).
      */
+    // Grouped by the job the user came for: collaborate first, then the
+    // network that makes it possible, then management/diagnostics last.
     const NAV_ORDER = [
-      { id: 'home', label: () => (prefersChinese() ? '工作台' : 'Home') },
-      { id: 'todos', label: () => (prefersChinese() ? '我的待办' : 'My tasks') },
-      { id: 'network', label: () => COPY.navNetwork },
-      { id: 'inbox', label: () => COPY.navInbox },
-      { id: 'manage', label: () => COPY.navManage },
+      { id: 'home', group: 'collab', label: () => (prefersChinese() ? '工作台' : 'Home') },
+      { id: 'digest', group: 'collab', label: () => (prefersChinese() ? '回来汇总' : 'While you were away') },
+      { id: 'todos', group: 'collab', label: () => (prefersChinese() ? '我的待办' : 'My tasks') },
+      { id: 'inbox', group: 'collab', label: () => COPY.navInbox },
+      { id: 'network', group: 'network', label: () => COPY.navNetwork },
+      { id: 'manage', group: 'manage', label: () => COPY.navManage },
+    ];
+    const NAV_GROUPS = [
+      { id: 'collab', label: () => (prefersChinese() ? '协作' : 'Collaborate') },
+      { id: 'network', label: () => (prefersChinese() ? '网络' : 'Network') },
+      { id: 'manage', label: () => (prefersChinese() ? '管理' : 'Manage') },
     ];
     const navLabel = (view: any) =>
       view === undefined ? '' : (NAV_ORDER.find((entry) => entry.id === view)?.label?.() ?? '');
@@ -6428,6 +7180,30 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
      */
     function NavView(props: MeshRecord) {
       const view = props.view ?? 'home';
+      if (view === 'digest') {
+        const center = workCenterView(props.rooms, props.workProjects, props.self?.nodeId ?? '');
+        return h(AwayDigest, {
+          h,
+          React,
+          digestView: awayDigestView,
+          rooms: props.rooms,
+          work: center.work,
+          todos: center.todos,
+          messages: props.messages,
+          contextPending: props.contextPending,
+          pairing: props.pairing,
+          selfNodeId: props.self?.nodeId ?? '',
+          call: props.call,
+          stale: props.snapshotStale,
+          refreshing: props.refreshing,
+          key: props.self?.nodeId,
+          onRefresh: props.onRefresh,
+          onGo: (next: string) => patchMeshNav({ view: next, roomId: '' }),
+          onOpen: (roomId: string, target: MeshRecord) =>
+            patchMeshNav({ roomId, view: 'digest', workTarget: target ?? { compose: true } }),
+          onCreate: () => patchMeshNav({ createOpen: true, roomId: '', view: 'rooms' }),
+        });
+      }
       if (view === 'home' || view === 'todos')
         return h(WorkCenter, {
           key: view,
@@ -6440,6 +7216,8 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
           onRefresh: props.onRefresh,
           teamAvailable: props.teamAvailable,
           readiness: props.readiness,
+          pendingCards: Object.values(props.contextPending ?? {}).reduce<number>(
+            (sum, n) => sum + (Number(n) || 0), 0),
           self: props.self,
           version: props.pluginVersion,
           onGo: (next: string) => patchMeshNav({ view: next, roomId: '' }),
@@ -6459,9 +7237,18 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
             agents: props.agents,
             agentsStatus: props.agentsStatus,
             stale: props.snapshotStale,
+            pairing: props.pairing,
           }),
           onRefresh: props.onRefresh,
           labels: COPY.networkLabels,
+          onPairing: async (action: string, nodeId: string) => {
+            await props.call(action, { nodeId });
+            await props.onRefresh?.();
+          },
+          onPairingMode: async (mode: string) => {
+            await props.call('pairingSetMode', { mode });
+            await props.onRefresh?.();
+          },
         });
       if (view === 'manage')
         return h(
@@ -6476,7 +7263,10 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
             labels: COPY.managementLabels,
           }),
           h(ReclaimReportPane, { h, React, call: props.call, labels: COPY.managementLabels }),
-          h(AgentRegistryPane, { h, React, call: props.call, self: props.self, localAgents: agents.local }),
+          h(AgentRegistryPane, {
+            h, React, call: props.call, self: props.self, localAgents: agents.local,
+            rooms: props.rooms, stale: props.snapshotStale, onRefresh: props.onRefresh, agentsStatus: props.agentsStatus,
+          }),
         );
       if (view === 'rooms') return RoomListPane(props);
       if (view === 'inbox') return h(InboxPane, props);
@@ -7187,9 +7977,16 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
       );
       const unreadInbox = typeof data?.inbox?.unread === 'number' ? data.inbox.unread : 0;
       const taskTotal = workCenterView(rooms, data?.workProjects ?? [], self?.nodeId ?? '').todos.length;
+      const digestTotal =
+        taskTotal +
+        Object.values(data?.contextCards?.pendingByRoom ?? {}).reduce(
+          (sum: number, count: any) => sum + (Number(count) || 0),
+          0,
+        ) +
+        (Array.isArray(data?.pairing?.pendingIn) ? data.pairing.pendingIn.length : 0);
 
       return h(Rail, {
-        self,
+        self: self && { ...self, allowlisted: data?.readiness?.trusted > 0 },
         pluginVersion: data?.pluginVersion,
         preferenceBusy,
         archivedRooms: data?.rooms?.archived ?? [],
@@ -7239,12 +8036,18 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
         joinBusy: busy,
         agents: railAgentsOf(agents.local, rooms, self?.nodeId ?? ''),
         unreadMap,
+        contextCardPending:
+          data?.contextCards?.pendingByRoom !== null &&
+          typeof data?.contextCards?.pendingByRoom === 'object'
+            ? data.contextCards.pendingByRoom
+            : {},
         activeId: nav.roomId,
         onSelect: (roomId: string) => go({ view: 'rooms', roomId }),
         onOpenAgent: openAgent,
         onViewAgents: () => go({ view: 'agents', roomId: '' }),
         unreadInbox,
         taskTotal,
+        digestTotal,
         railNotice: nav.notice,
         railNoticeBad: nav.noticeBad,
         notify: data?.notify,
@@ -7634,6 +8437,7 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
               ? h(RoomPane, {
                   key: selected.id,
                   workTarget: nav.workTarget,
+                  pendingCount: data?.contextCards?.pendingByRoom?.[selected.id] ?? 0,
                   room: selected,
                   attachmentLimits: state.data?.roomAttachmentLimits,
                   sessionId: HUMAN_SESSION_ID,
@@ -7655,7 +8459,13 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
                     setExpandedMessages((current: any) => ({ ...current, [id]: current[id] !== true })),
                   peers,
                   peerSource: data?.peers,
+                  pairing: data?.pairing,
                   workProjects: data?.workProjects ?? [],
+                  contextPending:
+                    data?.contextCards?.pendingByRoom !== null &&
+                    typeof data?.contextCards?.pendingByRoom === 'object'
+                      ? data.contextCards.pendingByRoom
+                      : {},
                   teamAvailable: data?.teamAvailable,
                   readiness: data?.readiness,
                   agents,

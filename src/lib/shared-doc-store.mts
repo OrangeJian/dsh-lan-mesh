@@ -386,7 +386,8 @@ export class SharedDocStore {
    * @param {object} state - validated state.
    * @param {Map<string, string>} snapshots - validated snapshot cache.
    */
-  constructor(directory: string, state: MeshRecord, snapshots: any) {
+  constructor(directory: string, state: MeshRecord, snapshots: any,
+    private projects?: import('./project-store.mjs').ProjectStore) {
     this.#directory = directory;
     this.#state = state;
     this.#encoded = JSON.stringify(state);
@@ -406,7 +407,7 @@ export class SharedDocStore {
    * @param {string} directory - directory to open.
    * @returns {Promise<SharedDocStore>}
    */
-  static async open(directory: string) {
+  static async open(directory: string, projects?: import('./project-store.mjs').ProjectStore) {
     if (typeof directory !== 'string' || directory.length === 0) {
       return fail('DOC_COMMAND_INVALID', 'a store directory is required');
     }
@@ -420,7 +421,7 @@ export class SharedDocStore {
     const rawSnapshots = await readJsonFile(path.join(resolved, SNAPSHOT_FILE_NAME), SNAPSHOT_FILE_NAME);
     const state = rawState === null ? emptyDocumentState() : requireLoadedState(rawState);
     const snapshots = requireLoadedSnapshots(rawSnapshots);
-    return new SharedDocStore(resolved, state, snapshots);
+    return new SharedDocStore(resolved, projects?.sync('documents', state, true) ?? state, snapshots, projects);
   }
 
   /** Directory this store persists to. */
@@ -625,6 +626,7 @@ export class SharedDocStore {
     if (encoded !== this.#encoded) {
       await writeTextAtomic(path.join(this.#directory, STATE_FILE_NAME), encoded);
       this.#state = next;
+      this.projects?.sync('documents', next);
       this.#encoded = encoded;
     }
     return true;

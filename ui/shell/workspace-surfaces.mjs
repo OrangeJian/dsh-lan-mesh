@@ -79,7 +79,97 @@ export function ManagementWorkspace({ h, self, uiVersion, hostVersion, onOpenAge
         h('dd', { key: label }, value),
     ])), h('p', { className: 'lm-workspaceHint' }, copy.nickname), h('button', { type: 'button', className: 'lm-btn lm-managementAgents', onClick: onOpenAgents }, copy.agents), h('details', { className: 'lm-diagnosticHelp' }, h('summary', null, copy.diagnostics), h('p', null, copy.diagnosticHint)));
 }
-export function AgentRegistryPane({ h, React, call, self, localAgents = [] }) {
+// Mirrors the server plan's scope (human member required, leader from
+// room.leader) so pre-check counts do not promise what confirm will skip.
+// Team/document-authority skips are only known server-side; rows shown
+// before 核对 are an estimate and the UI says so.
+export function sessionHandoffPreview(rooms, nodeId, source, target) {
+    if (!nodeId || !source || source === 'human' || source === target || target === 'human')
+        return [];
+    const matches = (member, id) => member?.nodeId === nodeId && member.sessionId === id;
+    return rooms.flatMap((room) => {
+        if (room.deleted || room.lifecycle?.status === 'archived')
+            return [];
+        if (!room.members.some((row) => matches(row, 'human')))
+            return [];
+        const member = room.members.find((row) => matches(row, source));
+        const tasks = room.tasks.filter((task) => !task.deleted && ['open', 'doing', 'blocked'].includes(task.status) && matches(task.assignee, source));
+        if (!member && !tasks.length)
+            return [];
+        return [{
+                id: room.id, name: room.name, tasks,
+                agentId: member?.agentId ?? tasks[0]?.assignee?.agentId,
+                leader: room.leader?.key === nodeId + '/' + source,
+                missing: !member,
+                reason: !member ? '旧会话已离开项目' : '',
+                overlap: !!target && room.members.some((row) => matches(row, target)),
+            }];
+    });
+}
+export function HandoffPreview({ h, React, self, localAgents, rooms, stale, agentsStatus, call, onComplete }) {
+    const [source, setSource] = React.useState('');
+    const [target, setTarget] = React.useState('');
+    const [plan, setPlan] = React.useState(null);
+    const [working, setWorking] = React.useState(false);
+    const [notice, setNotice] = React.useState('');
+    const local = localAgents.filter((row) => row.nodeId === self?.nodeId && row.id && row.id !== 'human' && row.cwd);
+    const old = local.find((row) => row.id === source);
+    const candidates = local.filter((row) => row.id !== source && row.cwd === old?.cwd);
+    const next = candidates.find((row) => row.id === target);
+    const affected = plan?.rows ?? (old && next ? sessionHandoffPreview(rooms, self.nodeId, source, target) : []);
+    const eligible = affected.filter((row) => !row.reason && !row.missing);
+    async function submitHandoff() {
+        if (working || stale || !old || !next)
+            return;
+        setWorking(true);
+        setNotice('');
+        try {
+            if (!plan) {
+                setPlan(await call('handoffPreview', { source, target }));
+                return;
+            }
+            const result = await call('handoffConfirm', { token: plan.token });
+            setPlan(null);
+            setSource('');
+            setTarget('');
+            const message = '已交接 ' + result.projects + ' 个项目、' + result.tasks +
+                ' 项任务，跳过 ' + result.skipped + ' 个项目。已请求新会话继续工作。';
+            setNotice(message);
+            try {
+                await onComplete?.();
+            }
+            catch {
+                setNotice(message + ' 请刷新项目列表。');
+            }
+        }
+        catch (error) {
+            setPlan(null);
+            setNotice(error.message || '交接未确认，请刷新后核对。');
+        }
+        finally {
+            setWorking(false);
+        }
+    }
+    const picker = (label, rows, value, update) => h('label', null, label, h('select', {
+        value, disabled: working || !rows.length, onChange: (event) => {
+            setPlan(null);
+            setNotice('');
+            update(event.target.value);
+        },
+    }, h('option', { value: '' }, '请选择'), ...rows.map(row => h('option', { key: row.id, value: row.id }, (row.name || row.id) + ' · ' + row.id))));
+    return h('details', { className: 'lm-diagnosticHelp lm-handoff' }, h('summary', null, '会话交接'), h('p', { className: 'lm-muted' }, '核对你参与的活跃项目和普通任务。确认后，新会话会收到旧会话最近的对话摘录并开始工作。历史消息和已完成任务保留原署名。'), stale ? h('p', { role: 'alert' }, '当前使用上次加载的项目数据。') : null, picker('旧会话', local, old?.id ?? '', (id) => { setSource(id); setTarget(''); }), picker('同一工作目录的新会话', candidates, next?.id ?? '', setTarget), agentsStatus === 'error' ? h('p', { role: 'alert' }, '会话目录读取失败，请刷新。') :
+        agentsStatus === 'loading' ? h('p', null, '正在读取会话目录…') :
+            !local.length ? h('p', null, '暂无可用的本机会话。') :
+                old && !candidates.length ? h('p', null, '请在旧会话的工作目录中新建会话。') : null, notice ? h('p', { role: 'status' }, notice) : null, next ? h('div', null, h('p', null, eligible.length + ' 个项目 · ' +
+        eligible.reduce((n, item) => n + item.tasks.length, 0) + ' 项未完成任务'), ...affected.map((item) => h('div', { key: item.id }, h('strong', null, item.name), item.reason ? ' · 将跳过，' + item.reason : '', item.agentId ? ' · Agent ' + item.agentId : '', item.leader ? ' · 旧会话是项目负责人' : item.missing ? ' · 旧会话已离开项目' : '', item.overlap ? ' · 新会话已是成员' : '', h('ul', null, ...item.tasks.map((task) => h('li', { key: task.id }, task.title, task.status === 'doing' ? ' · 进行中' :
+        task.status === 'blocked' ? ' · 受阻' : ' · 待处理'))))), plan ? h('div', null, h('p', { className: 'lm-muted' }, !eligible.length ? '只续接对话，不更改项目、任务和身份绑定。' : '', '将发送下方摘录（' + (plan.excerpt?.chars ?? 0) + ' 字符）进入新会话的模型上下文，请先核对内容。', plan.excerpt?.skipped ? '注意：摘录是旧会话最近对话全文，可能包含被跳过项目的讨论。' : '', plan.bind ? '新会话也将绑定 Agent ' + plan.bind + '。' : ''), plan.excerpt?.text ? h('details', null, h('summary', null, '查看将发送的对话摘录'), h('pre', { className: 'lm-handoffExcerpt' }, plan.excerpt.text)) : null)
+        : h('p', { className: 'lm-muted' }, '以上为估算，Team 或文档管理权等跳过原因以核对结果为准。'), h('button', {
+        type: 'button', className: 'lm-btn', onClick: submitHandoff,
+        disabled: working || stale || agentsStatus !== 'ready',
+    }, working ? '处理中…' : plan ? (eligible.length ? '确认交接并继续任务' : '确认仅续接对话') : '核对交接范围'), plan ? h('button', { type: 'button', className: 'lm-btn', disabled: working,
+        onClick: () => setPlan(null) }, '取消') : null) : null);
+}
+export function AgentRegistryPane({ h, React, call, self, localAgents = [], rooms = [], stale, onRefresh, agentsStatus }) {
     const [rows, setRows] = React.useState(null);
     const [name, setName] = React.useState('');
     const [selected, setSelected] = React.useState('');
@@ -140,7 +230,10 @@ export function AgentRegistryPane({ h, React, call, self, localAgents = [] }) {
         placeholder: 'Agent 名称',
         onChange: (event) => setName(event.target.value),
     });
-    return h('section', { className: 'lm-workspacePage', 'aria-label': '本机 Agent 身份' }, h('header', { className: 'lm-workspacePageHead' }, h('h2', null, '本机 Agent 身份'), button('刷新', () => void run(refresh))), h('p', { className: 'lm-muted' }, self?.selfName || self?.name || self?.nodeId || '本机'), h('p', { role: 'status' }, message || (busy ? '处理中…' : '')), rows === null
+    return h('section', { className: 'lm-workspacePage', 'aria-label': '本机 Agent 身份' }, h('header', { className: 'lm-workspacePageHead' }, h('h2', null, '本机 Agent 身份'), button('刷新', () => void run(async () => {
+        await Promise.all([refresh(), onRefresh?.()]);
+    }))), h('p', { className: 'lm-muted' }, self?.selfName || self?.name || self?.nodeId || '本机'), h(HandoffPreview, { h, React, self, localAgents, rooms, stale, agentsStatus, call,
+        onComplete: () => Promise.all([refresh(), onRefresh?.()]) }), h('p', { role: 'status' }, message || (busy ? '处理中…' : '')), rows === null
         ? null
         : h('div', null, h('select', {
             value: selected,

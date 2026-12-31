@@ -44,3 +44,5 @@ declare const InboxWorkbench: typeof import('./ui/inbox/inbox-workbench.mjs').In
 declare const projectMessage: typeof import('./lib/project-discussion.mjs').projectMessage;
 declare const workCenterView: typeof import('./ui/models/work-center.mjs').workCenterView;
 declare const WorkCenter: typeof import('./ui/shell/work-center.mjs').WorkCenter;
+declare const awayDigestView: typeof import('./ui/models/away-digest.mjs').awayDigestView;
+declare const AwayDigest: typeof import('./ui/shell/away-digest.mjs').AwayDigest;

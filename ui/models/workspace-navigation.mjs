@@ -19,7 +19,7 @@ export function filterJoinedProjects(input, query = '') {
             [room.name, room.topic, room.id].some((value) => typeof value === 'string' && value.toLocaleLowerCase().includes(needle)));
     });
 }
-const workspaceViews = ['home', 'todos', 'network', 'inbox', 'manage', 'rooms', 'agents'];
+const workspaceViews = ['home', 'digest', 'todos', 'network', 'inbox', 'manage', 'rooms', 'agents'];
 export function workspaceNavigationTarget(value, rooms = []) {
     if (typeof value !== 'string')
         return null;

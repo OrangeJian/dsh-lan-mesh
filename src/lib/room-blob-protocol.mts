@@ -93,6 +93,7 @@ export function createBlobHandler({
   nodeId,
   secret = '',
   trustedPeers = [],
+  admit,
   authorize,
   onReceived,
   clock = Date.now,
@@ -130,9 +131,21 @@ export function createBlobHandler({
       if (!roomId || normalizeRoomId(roomId) !== roomId || blobId !== path.slice(PREFIX.length))
         fail('BAD_REQUEST');
       if (h[H + 'target'] !== value(nodeId)) fail('WRONG_TARGET', 403);
-      const trusted = value(trustedPeers);
-      if (!Array.isArray(trusted) || (trusted.length && !trusted.includes(senderNodeId))) fail('UNTRUSTED', 403);
-      const key = value(secret);
+      // Pairing admission, when wired in, decides per sender: paired peers
+      // verify with their pair secret, trusted peers with the cluster secret,
+      // and required mode refuses everyone else as UNPAIRED.
+      let trusted: any = [];
+      let key: any;
+      if (typeof admit === 'function') {
+        const decision = admit(senderNodeId);
+        if (decision.status !== undefined) fail(decision.code, decision.status);
+        key = decision.secret;
+      } else {
+        trusted = value(trustedPeers);
+        if (!Array.isArray(trusted) || (trusted.length && !trusted.includes(senderNodeId)))
+          fail('UNTRUSTED', 403);
+        key = value(secret);
+      }
       if (typeof key !== 'string') fail('BAD_POLICY', 503);
       if (key && !same(signature(req.method, path, h, key), h[H + 'signature'])) fail('BAD_SIGNATURE', 401);
       if (!key && !warned) {

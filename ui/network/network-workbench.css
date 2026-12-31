@@ -49,3 +49,29 @@
  .lm-networkWorkbench .lm-networkTopology .lm-networkNode{position:static;transform:none;width:100%;box-sizing:border-box;padding:12px;font-size:12px}
  .lm-networkWorkbench .lm-networkCompactNotice{display:block}
 }
+
+/* Empty state: the three-step guide leads, topology shrinks to a footnote. */
+.lm-networkWorkbench .lm-networkGuide{border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);padding:16px 18px;margin-bottom:16px}
+.lm-networkWorkbench .lm-networkGuideTitle{margin:0 0 10px;font-size:14px;font-weight:600}
+.lm-networkWorkbench .lm-networkGuideSteps{margin:0;padding-left:20px;font-size:13px;line-height:1.9;color:var(--dsw-alias-label-secondary)}
+.lm-networkWorkbench .lm-networkTopologyEmpty{height:220px}
+@media(max-width:1100px){.lm-networkWorkbench .lm-networkTopologyEmpty{height:200px}}
+@media(max-width:650px){.lm-networkWorkbench .lm-networkTopologyEmpty{height:auto}}
+
+/* Device pairing: status badges, pending banner, mode bar, detail actions. */
+.lm-networkWorkbench .lm-networkPairBadge{align-self:flex-start;font-size:10px;line-height:1.5;padding:1px 7px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary)}
+.lm-networkWorkbench .lm-networkPairPaired{color:var(--dsw-alias-state-success-primary,var(--dsw-alias-brand-primary));border-color:currentColor}
+.lm-networkWorkbench .lm-networkPairPending{color:var(--dsw-alias-state-warning-primary,var(--dsw-alias-state-error-primary));border-color:currentColor;font-weight:600}
+.lm-networkWorkbench .lm-networkPairUnpaired{color:var(--dsw-alias-state-error-primary,var(--dsw-alias-label-secondary));border-color:currentColor}
+.lm-networkWorkbench .lm-networkPairBanner{padding:12px 14px;border:1px solid var(--dsw-alias-state-warning-primary,var(--lm-state-warn,var(--dsw-alias-border-l1)));border-radius:8px;margin-bottom:16px}
+.lm-networkWorkbench .lm-networkPairBannerTitle{margin:0 0 8px;font-size:13px;font-weight:600}
+.lm-networkWorkbench .lm-networkPairBannerRow{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px;padding:6px 0}
+.lm-networkWorkbench .lm-networkPairBannerRow .lm-networkDetailId{flex:1;min-width:140px}
+.lm-networkWorkbench .lm-networkPairMode{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;margin-bottom:16px;font-size:13px}
+.lm-networkWorkbench .lm-networkPairModeText{flex:1;min-width:180px}
+.lm-networkWorkbench .lm-networkPairConfirm{flex-basis:100%;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:10px 12px;background:var(--dsw-alias-bg-layer-1)}
+.lm-networkWorkbench .lm-networkPairPrompt{margin:0 0 6px;font-size:12px;line-height:1.7}
+.lm-networkWorkbench .lm-networkPairActions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.lm-networkWorkbench .lm-networkPairDetail{margin-top:4px}
+.lm-networkWorkbench .lm-networkPairDetail .lm-networkPairConfirm{margin-top:10px}
+.lm-networkWorkbench .lm-networkPairError{flex-basis:100%;margin:0;font-size:12px;color:var(--dsw-alias-state-error-primary,var(--dsw-alias-label-secondary))}

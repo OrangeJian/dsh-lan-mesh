@@ -20,10 +20,21 @@ import { openRoomAttachments } from './room-attachment-service.mjs';
 import { openSharedDocuments } from './shared-doc-service.mjs';
 import { buildRoomContextPacket as createContextPacket } from './room-context.mjs';
 import { selectTaskResults, taskResultReferences } from './task-result-context.mjs';
+import { ProjectStore, retryAllowed } from './project-store.mjs';
+import { openAgentRegistry } from './agent-registry-store.mjs';
 import { ReadReceipts, messageKey } from './read-receipts.mjs';
 import { workSummaries } from './work-center.mjs';
 import { RoomProjects, roomBoard } from './room-projects.mjs';
 import { ContextDeliveryStore } from './context-delivery-store.mjs';
+import {
+  assertContextCardFits,
+  confirmContextCardDraft,
+  contextCardTitle,
+  normalizeContextCardFields,
+  renderContextCard,
+} from './context-card.mjs';
+import { ContextCardDraftStore } from './context-card-store.mjs';
+import { hashContent } from './shared-doc-state.mjs';
 import { join } from 'node:path';
 import { createSyncHandler } from './room-attachment-sync.mjs';
 import { realpath } from 'node:fs/promises';
@@ -43,9 +54,17 @@ import {
   TransportError,
   deliverToPeer,
   fetchAgentsFromPeer,
+  postPairingToPeer,
   pullStateFromPeer,
   pushStateToPeer,
 } from './transport.mjs';
+import {
+  PairingStore,
+  admitPeer as admitPeerPolicy,
+  canTalkTo as canTalkToPolicy,
+  normalizePairingMessage,
+  signPairingMessage,
+} from './pairing.mjs';
 import {
   agentAddress,
   catalogue,
@@ -61,7 +80,7 @@ import {
   loadIdentity,
   loadNicknames,
   loadRoomState,
-  readInbox,
+  loadNodeInbox,
   readRoomHistory,
   rewriteInbox,
   saveNicknames,
@@ -346,6 +365,8 @@ function roomTaskText(room: MeshRecord, task: MeshRecord) {
  * A running mesh node.
  */
 export class MeshNode {
+  projects?: ProjectStore;
+  #projectInbox?: Awaited<ReturnType<typeof loadNodeInbox>>;
   #receipts?: ReadReceipts;
   #receiptFailure = false;
   #receiptWrite(viewer: string, items: Iterable<MeshRecord>) {
@@ -357,17 +378,24 @@ export class MeshNode {
     }
   }
   #readiness(peers: MeshRecord[]) {
-    const trusted = new Set(this.config.trustedPeers);
-    const pairing = trusted.size === 1 && trusted.delete('pending-pairing');
+    const trusted = new Set(this.trustedPeers);
+    const pairingView = this.pairing.view();
     return {
       signed: !!this.config.clusterSecret,
-      pairing,
+      // `pairing` used to mean "the pending-pairing sentinel is configured";
+      // it now reports the real mode so readiness consumers keep one flag.
+      pairing: pairingView.mode === 'required',
+      pairingMode: pairingView.mode,
+      paired: pairingView.pairedCount,
+      pairingPending: pairingView.pendingIn.length,
       trusted: trusted.size,
       matched: peers.filter((p) => trusted.has(p.nodeId)).length,
       discovered: peers.length,
       configuredPort: this.config.port,
       teamEnabled: !!this.config.teamEnabled,
       grants: this.config.teamAuthorizations?.length ?? 0,
+      projects: this.projects?.status() ?? { mode: 'log', pending: -1 },
+      projectMessages: this.#projectInbox?.status() ?? 'log',
       receipts: this.#receiptFailure ? 'degraded' : this.#receipts ? 'sqlite' : 'log',
       olderUnread: this.#olderUnread.size,
     };
@@ -415,6 +443,9 @@ export class MeshNode {
   declare attachmentPublished: Set<string> | undefined;
   declare attachmentPromise: any;
   declare contextLedger: ContextDeliveryStore | undefined;
+  declare contextCardDrafts: ContextCardDraftStore | undefined;
+  declare contextCardRequests: Map<string, MeshRecord> | undefined;
+  declare contextCardPending: Record<string, number> | undefined;
   declare agentDefaultModel: any;
   declare sessionPersistence: any;
   declare agents: MeshRecord;
@@ -465,6 +496,7 @@ export class MeshNode {
   declare teamDescendantStopProof: any;
   declare hostInstance: ReturnType<typeof createHostRuntimeInstance>;
   declare config: MeshRecord;
+  declare pairing: PairingStore;
   declare focusAgentId: string | undefined;
   /**
    * @param {object} options - wiring supplied by the Host plugin.
@@ -566,7 +598,11 @@ export class MeshNode {
      * @type {{ self: string, members: Record<string, string> }}
      */
     this.nicknames = { self: '', members: {} };
-    this.roomPreferences = new RoomPreferences(`${meshRootDir(this.config.port)}/room-preferences.json`);
+    this.roomPreferences = new RoomPreferences(join(meshRootDir(this.config.port), 'room-preferences.json'));
+    this.pairing = new PairingStore(meshRootDir(this.config.port), {
+      log: this.log,
+      initialMode: this.config.pairingMode === 'required' ? 'required' : 'open',
+    });
     /** Agent that most recently used a mesh tool; the wake-up destination. */
     this.focusAgentId = '';
     /** In-flight `start()`, so a partially failed start is never repeated. */
@@ -662,14 +698,41 @@ export class MeshNode {
    * @returns {Promise<void>}
    */
   async #startOnce() {
+    // Whether node.json already existed decides the first-run pairing mode:
+    // a brand-new install defaults to required, an existing one keeps open.
+    let freshIdentity = false;
+    try {
+      statSync(join(meshRootDir(this.config.port), 'node.json'));
+    } catch {
+      freshIdentity = true;
+    }
     this.identity = await loadIdentity({
       displayName: this.config.displayName,
       port: this.config.port,
     });
+    try {
+      const decided = await this.pairing.load({
+        // Direct construction without pairingMode (tests, embedders) keeps
+        // the legacy open behavior; the plugin path always resolves 'auto'.
+        configMode: this.config.pairingMode ?? 'open',
+        freshIdentity,
+        hasClusterSecret: this.config.clusterSecret.length > 0,
+        hasTrustedPeers: this.trustedPeers.length > 0,
+        sentinel: (this.config.trustedPeers ?? []).includes('pending-pairing'),
+      });
+      if (decided.decided)
+        this.log(
+          decided.mode === 'required'
+            ? 'device pairing is required: unpaired devices cannot deliver until both sides confirm in the panel'
+            : 'device pairing is in open mode (existing install); pair devices from the network overview to restrict delivery',
+        );
+    } catch (error) {
+      this.log('cannot persist pairing state; continuing with the in-memory mode', error);
+    }
     // An open mesh with wake-ups is an "any machine on this LAN can run my
     // agents" door. Not an error — some people want exactly that — but loud
     // enough that the first time they see it they make a conscious choice.
-    if (this.config.clusterSecret === '' && this.config.trustedPeers.length === 0) {
+    if (this.pairing.mode === 'open' && this.config.clusterSecret === '' && this.trustedPeers.length === 0) {
       if (this.config.autoWake) {
         this.log(
           'WARNING: lan-mesh is open (no clusterSecret, no trustedPeers) and autoWake is on — any machine on this LAN can send a message that wakes your agents',
@@ -682,7 +745,8 @@ export class MeshNode {
     }
     const slot = { port: this.config.port };
     try {
-      const records = await readInbox({ limit: Number.MAX_SAFE_INTEGER, ...slot });
+      this.#projectInbox = await loadNodeInbox({ ...slot, log: this.log });
+      const { records } = this.#projectInbox;
       let readKeys = new Set<string>();
       try {
         this.#receipts = new ReadReceipts(meshRootDir(this.config.port));
@@ -727,8 +791,19 @@ export class MeshNode {
     } catch (error) {
       this.log('cannot read the stored inbox', error);
     }
+    if (process.env.DSH_LAN_MESH_PROJECT_SQLITE !== '0') {
+      const directory = meshRootDir(this.config.port);
+      try {
+        this.projects = new ProjectStore(directory, this.log);
+        await openAgentRegistry({ directory, nodeId: this.nodeId, authorize: () => false, projects: this.projects });
+      } catch (error) {
+        this.projects?.bindings({ bindings: {} });
+        this.log('Cannot load project database or local agent bindings', error);
+      }
+    }
     try {
-      this.roomsDoc = normalizeState(await loadRoomState(slot));
+      this.roomsDoc = normalizeState(await loadRoomState({ ...slot, projects: this.projects }));
+      this.projects?.sync('rooms', this.roomsDoc);
     } catch (error) {
       // Rooms are a replicated document: starting empty only costs a re-sync,
       // while refusing to start would take the whole node down.
@@ -748,12 +823,19 @@ export class MeshNode {
 
     const onBlob = await this.roomAttachmentHandler();
     const onSync = await this.roomAttachmentSyncHandler();
+    if (this.projects) {
+      for (const store of [this.contextCardStore(), this.contextDeliveryStore()]) {
+        await store.list().catch((error: unknown) => this.log('Context import failed', error));
+      }
+    }
     const sharedDocs = await this.sharedDocumentService();
     if (this.config.teamEnabled === true) await this.#startTeam();
     const server = new MeshServer({
       describe: () => this.describe(),
       secret: () => this.config.clusterSecret,
-      trustedPeers: () => this.config.trustedPeers,
+      trustedPeers: () => this.trustedPeers,
+      admitPeer: (senderNodeId: string) => this.admitPeer(senderNodeId),
+      onPairing: (payload: MeshRecord, remote: MeshRecord) => this.#receivePairing(payload, remote),
       onError: (error: any) => this.log('mesh http', error),
       onMessage: (envelope: MeshRecord) => this.receive(envelope),
       onBlob,
@@ -866,6 +948,7 @@ export class MeshNode {
     if (this.closed) return;
     this.closed = true;
     await this.roomPreferences.queue;
+    await this.pairing.queue;
     await this.lifecycleQueue;
     clearInterval(this.roomSyncTimer);
     clearInterval(this.documentSyncTimer);
@@ -903,6 +986,10 @@ export class MeshNode {
     this.server = undefined;
     await Promise.allSettled([discovery?.close(), server?.close()]);
     await this.inboxReadsSettled();
+    this.projects?.close();
+    this.projects = undefined;
+    this.#projectInbox?.close();
+    this.#projectInbox = undefined;
     this.#receipts?.close();
     this.#receipts = undefined;
   }
@@ -926,7 +1013,296 @@ export class MeshNode {
       unread: this.#unreadCount(true),
       autoWake: this.config.autoWake,
       secured: this.config.clusterSecret.length > 0,
+      pairing: 1,
+      security: {
+        mode: this.pairing.mode,
+        pairedCount: this.pairing.view().pairedCount,
+        pendingIn: this.pairing.view().pendingIn.length,
+        clusterSecret: this.config.clusterSecret.length > 0,
+      },
     };
+  }
+
+  /** Current pairing policy snapshot for the shared admission matrix. */
+  #pairingPolicy() {
+    return {
+      mode: this.pairing.mode,
+      clusterSecret: this.config.clusterSecret,
+      trustedPeers: this.trustedPeers,
+      pairSecretFor: (nodeId: string) => this.pairing.pairSecretFor(nodeId),
+    };
+  }
+
+  /**
+   * Admission decision for one claimed sender, shared by every inbound
+   * channel (HTTP transport, room blobs, attachment sync).
+   * @param {string} senderNodeId - claimed sender.
+   * @returns {object} `{secret, via}` or a rejection `{status, code, message}`.
+   */
+  /**
+   * Effective trusted peer ids, read live from config (operators and tests
+   * may retarget the list after start). The acceptance-profile sentinel
+   * 'pending-pairing' is a pairing placeholder, not a device, and is
+   * always filtered out.
+   */
+  get trustedPeers(): string[] {
+    return (Array.isArray(this.config.trustedPeers) ? this.config.trustedPeers : []).filter(
+      (id: string) => id !== 'pending-pairing',
+    );
+  }
+
+  admitPeer(senderNodeId: string) {
+    return admitPeerPolicy(this.#pairingPolicy(), senderNodeId);
+  }
+
+  /**
+   * Whether outbound traffic may go to this peer at all. In required mode an
+   * unpaired, untrusted device receives nothing: no state, no fan-out, no
+   * agent listing, no attachments, no documents.
+   * @param {string} peerNodeId - target node.
+   * @returns {boolean}
+   */
+  canTalkTo(peerNodeId: string) {
+    return canTalkToPolicy(this.#pairingPolicy(), peerNodeId);
+  }
+
+  /**
+   * Signing secret for traffic to one peer: its pair secret when paired, the
+   * cluster secret otherwise.
+   * @param {string} peerNodeId - target node.
+   * @returns {string}
+   */
+  secretForPeer(peerNodeId: string) {
+    const decision: MeshRecord = this.admitPeer(peerNodeId);
+    return decision.status === undefined ? decision.secret : this.config.clusterSecret;
+  }
+
+  // ------------------------------------------------------------- pairing --
+
+  /** Resolve one exact peer for a pairing action, or refuse clearly. */
+  #pairingPeer(nodeId: string) {
+    const peer = this.resolvePeers(nodeId).find((row: MeshRecord) => row.nodeId === nodeId);
+    if (!peer)
+      throw new TransportError('that device is not visible on the network right now', 'PEER_NOT_VISIBLE', 404);
+    return peer;
+  }
+
+  /**
+   * Ask one device to pair (panel action). Mints the pair secret, sends the
+   * one plaintext request, and stays pending-out until the other person's
+   * signed accept arrives. Re-asking while a request is still live re-sends
+   * the same attempt, so a lost accept can complete instead of stranding
+   * both sides with different secrets.
+   * @param {string} nodeId - device to pair with.
+   * @returns {Promise<object>} pairing status for the panel.
+   */
+  async pairingRequest(nodeId: string) {
+    await this.#ready();
+    if (nodeId === this.nodeId) throw new TransportError('cannot pair with this device', 'BAD_TARGET');
+    if (this.pairing.isPaired(nodeId)) return { status: 'already-paired', nodeId };
+    const peer = this.#pairingPeer(nodeId);
+    const live = this.pairing.pendingOutRow(nodeId);
+    const attempt = live
+      ? { pairingId: live.pairingId, pairSecret: live.secret, expiresAt: live.expiresAt }
+      : await this.pairing.beginOutbound(nodeId, peer.name);
+    let result: MeshRecord;
+    try {
+      result = await postPairingToPeer({
+        address: peer.address,
+        port: peer.httpPort,
+        payload: {
+          v: 1,
+          action: 'request',
+          pairingId: attempt.pairingId,
+          from: this.nodeId,
+          to: nodeId,
+          name: this.identity?.name ?? this.nodeId,
+          pairSecret: attempt.pairSecret,
+          sentAt: new Date().toISOString(),
+        },
+      });
+    } catch (error) {
+      // An unreachable or pre-pairing peer must not leave a phantom pending
+      // row behind; the person can simply ask again.
+      if (!live) await this.pairing.rejectPending(nodeId).catch(() => {});
+      throw error;
+    }
+    if (result.status === 'paired' && typeof result.sig === 'string') {
+      // The peer had already accepted an earlier attempt whose accept never
+      // arrived; its signed proof completes this attempt now.
+      await this.pairing.completeOutbound({
+        action: 'accept',
+        pairingId: attempt.pairingId,
+        from: nodeId,
+        to: this.nodeId,
+        name: peer.name,
+        sentAt: result.sentAt,
+        sig: result.sig,
+      });
+      this.roomsDirty = true;
+      this.syncRooms([nodeId]).catch((error: any) => this.log('cannot sync newly paired peer', error));
+      return { status: 'paired', nodeId };
+    }
+    if (result.status === 'already-paired') {
+      await this.pairing.rejectPending(nodeId).catch(() => {});
+      throw new TransportError(
+        'the other device already holds a pairing for this device; remove it there first, then pair again',
+        'PAIRING_ALREADY_PAIRED',
+        409,
+      );
+    }
+    return { status: 'pending', nodeId, expiresAt: attempt.expiresAt };
+  }
+
+  /**
+   * Accept one pending inbound pairing (panel action). The pairing is stored
+   * locally first; the signed accept is then delivered best-effort — if the
+   * initiator is offline it completes on its next re-request.
+   * @param {string} nodeId - requesting device.
+   * @returns {Promise<object>}
+   */
+  async pairingAccept(nodeId: string) {
+    await this.#ready();
+    const accepted = await this.pairing.acceptInbound(nodeId);
+    const message: MeshRecord = {
+      v: 1,
+      action: 'accept',
+      pairingId: accepted.pairingId,
+      from: this.nodeId,
+      to: nodeId,
+      name: this.identity?.name ?? this.nodeId,
+      sentAt: new Date().toISOString(),
+    };
+    message.sig = signPairingMessage(message, accepted.secret);
+    let notified = false;
+    const peer = this.resolvePeers(nodeId).find((row: MeshRecord) => row.nodeId === nodeId);
+    if (peer) {
+      try {
+        await postPairingToPeer({ address: peer.address, port: peer.httpPort, payload: message });
+        notified = true;
+      } catch (error) {
+        this.log('pairing accept could not be delivered; the peer completes on re-request', error);
+      }
+    }
+    this.roomsDirty = true;
+    this.syncRooms([nodeId]).catch((error: any) => this.log('cannot sync newly paired peer', error));
+    return { status: 'paired', nodeId, notified };
+  }
+
+  /** Reject one pending pairing, inbound or outbound (panel action). */
+  async pairingReject(nodeId: string) {
+    await this.#ready();
+    const { rejected, pairingId } = await this.pairing.rejectPending(nodeId);
+    if (rejected && pairingId) {
+      const peer = this.resolvePeers(nodeId).find((row: MeshRecord) => row.nodeId === nodeId);
+      if (peer)
+        await postPairingToPeer({
+          address: peer.address,
+          port: peer.httpPort,
+          payload: {
+            v: 1,
+            action: 'reject',
+            pairingId,
+            from: this.nodeId,
+            to: nodeId,
+            name: this.identity?.name ?? this.nodeId,
+            sentAt: new Date().toISOString(),
+          },
+        }).catch(() => {});
+    }
+    return { status: 'rejected', nodeId, rejected };
+  }
+
+  /**
+   * Remove one pairing (panel action). Local removal is immediate and
+   * fail-closed; the signed revoke to the peer is best-effort, so an offline
+   * peer simply finds itself unpaired (and refused) when it returns.
+   * @param {string} nodeId - paired device.
+   * @returns {Promise<object>}
+   */
+  async pairingRevoke(nodeId: string) {
+    await this.#ready();
+    const removed = await this.pairing.removePeer(nodeId);
+    let notified = false;
+    if (removed) {
+      const peer = this.resolvePeers(nodeId).find((row: MeshRecord) => row.nodeId === nodeId);
+      if (peer) {
+        const message: MeshRecord = {
+          v: 1,
+          action: 'revoke',
+          pairingId: randomUUID(),
+          from: this.nodeId,
+          to: nodeId,
+          name: this.identity?.name ?? this.nodeId,
+          sentAt: new Date().toISOString(),
+        };
+        message.sig = signPairingMessage(message, removed.secret);
+        try {
+          await postPairingToPeer({ address: peer.address, port: peer.httpPort, payload: message });
+          notified = true;
+        } catch (error) {
+          this.log('pairing revoke could not be delivered; local removal already applies', error);
+        }
+      }
+    }
+    return { status: 'revoked', nodeId, removed: Boolean(removed), notified };
+  }
+
+  /** Switch the persisted pairing mode (panel action, confirmed in the UI). */
+  async pairingSetMode(mode: string) {
+    await this.#ready();
+    const result = await this.pairing.setMode(mode);
+    if (result.mode === 'open')
+      this.syncRooms().catch((error: any) => this.log('cannot sync after opening pairing mode', error));
+    return { ...result, pairing: this.pairing.view() };
+  }
+
+  /**
+   * One inbound pairing control message. This channel bypasses admission —
+   * an unpaired device must be able to ask — so every check lives here:
+   * addressed to this node, fresh, shape-valid, and for accept/revoke a
+   * signature made with the pair secret.
+   */
+  async #receivePairing(raw: MeshRecord, _remote: MeshRecord) {
+    const message = normalizePairingMessage(raw);
+    if (message.to !== this.nodeId)
+      throw new TransportError('pairing message is not addressed to this device', 'WRONG_TARGET', 403);
+    if (Math.abs(Date.now() - Date.parse(message.sentAt)) > 10 * 60 * 1000)
+      throw new TransportError('pairing message is stale', 'EXPIRED', 401);
+    if (message.action === 'request') {
+      const stored = this.pairing.pairSecretFor(message.from);
+      if (stored !== undefined) {
+        if (stored !== message.pairSecret) return { status: 'already-paired' };
+        // Same secret as the stored pairing: this is a re-request after a
+        // lost accept. Answer with the signed proof so it can complete.
+        const proof: MeshRecord = {
+          action: 'accept',
+          pairingId: message.pairingId,
+          from: this.nodeId,
+          to: message.from,
+          sentAt: new Date().toISOString(),
+        };
+        proof.sig = signPairingMessage(proof, stored);
+        return { status: 'paired', sentAt: proof.sentAt, sig: proof.sig };
+      }
+      const recorded = await this.pairing.recordInbound(message);
+      this.log(`pairing request from ${message.name} (${message.from}); confirm it in the network overview`);
+      return recorded;
+    }
+    if (message.action === 'accept') {
+      await this.pairing.completeOutbound(message);
+      this.roomsDirty = true;
+      this.syncRooms([message.from]).catch((error: any) =>
+        this.log('cannot sync newly paired peer', error),
+      );
+      return { status: 'paired' };
+    }
+    if (message.action === 'reject') {
+      await this.pairing.noteRejected(message);
+      return { status: 'rejected' };
+    }
+    const result = await this.pairing.applyRevoke(message);
+    return { status: 'revoked', removed: result.removed };
   }
 
   /**
@@ -943,7 +1319,11 @@ export class MeshNode {
         peer.source === 'static' ? { ...peer, lastSeen: this.staticSeen.get(peer.nodeId) } : peer,
       )
       .slice(0, MAX_PEERS)
-      .map(peerView);
+      .map((peer: MeshRecord) => ({
+        ...peerView(peer),
+        pairing: this.pairing.statusOf(peer.nodeId),
+        trusted: this.trustedPeers.includes(peer.nodeId),
+      }));
   }
 
   /**
@@ -956,6 +1336,10 @@ export class MeshNode {
   }
 
   async verifyPeer(peer: MeshRecord) {
+    // Outbound gate shared by send / room fan-out / task delivery: in
+    // required mode an unpaired device is refused before any byte leaves.
+    if (!this.canTalkTo(peer.nodeId))
+      throw new TransportError('device is not paired; pair it from the network overview first', 'UNPAIRED', 403);
     if (peer.source !== 'static') return;
     if (this.closed) throw new TransportError('node is closed', 'CLOSED');
     if (Date.now() - (this.staticSeen.get(peer.nodeId) ?? 0) < 20000) return;
@@ -963,7 +1347,7 @@ export class MeshNode {
       const reply = await pullStateFromPeer({
         address: peer.address,
         port: peer.httpPort,
-        secret: this.config.clusterSecret,
+        secret: this.secretForPeer(peer.nodeId),
         timeoutMs: ROOM_SYNC_TIMEOUT_MS,
         fromNodeId: this.nodeId,
         fromName: this.identity?.name ?? '',
@@ -1089,7 +1473,7 @@ export class MeshNode {
             address: peer.address,
             port: peer.httpPort,
             envelope,
-            secret: this.config.clusterSecret,
+            secret: this.secretForPeer(peer.nodeId),
           });
           return {
             nodeId: peer.nodeId,
@@ -1488,6 +1872,11 @@ export class MeshNode {
     const peers = this.peers();
     return {
       self: this.describe(),
+      pairing: {
+        ...this.pairing.view(),
+        trustedPeers: this.trustedPeers,
+        clusterSecretSet: this.config.clusterSecret.length > 0,
+      },
       ...(options.workCenter && sessionId === HUMAN_SESSION_ID
         ? {
             workProjects: this.team
@@ -1498,6 +1887,10 @@ export class MeshNode {
           }
         : {}),
       roomAttachmentLimits: this.attachmentService?.limits,
+      // Local context-card drafts awaiting this person's confirmation, per
+      // room. Served from the in-memory count the draft methods maintain;
+      // the first snapshot kicks off one load so a restart still badges.
+      contextCards: { pendingByRoom: this.#contextCardPendingCounts() },
       peers,
       inbox: this.humanInbox(),
       storage: { messages: this.messages.length },
@@ -1513,7 +1906,8 @@ export class MeshNode {
         mine:
           sessionId === ''
             ? []
-            : this.#roomRows(roomsFor(this.roomsDoc, this.nodeId, sessionId))
+            : this.#roomRows(roomsFor(this.roomsDoc, this.nodeId, sessionId),
+                sessionId === HUMAN_SESSION_ID && options.workCenter ? this.projects?.localAgents(this.nodeId) : undefined)
                 .filter((row) => !archived(row))
                 .map((row: any) => ({ ...row, localPreferences: this.roomPreferences.get(row.id) }))
                 .sort((a: any, b: any) => Number(b.localPreferences.pinned) - Number(a.localPreferences.pinned)),
@@ -1654,13 +2048,13 @@ export class MeshNode {
    * @returns {Promise<object[]>} normalized peer payloads.
    */
   async fetchPeerAgents() {
-    const peers = this.#peerCandidates();
+    const peers = this.#peerCandidates().filter((peer: MeshRecord) => this.canTalkTo(peer.nodeId));
     const results = await Promise.allSettled(
       peers.slice(0, MAX_PEERS).map((peer: MeshRecord) =>
         fetchAgentsFromPeer({
           address: peer.address,
           port: peer.httpPort,
-          secret: this.config.clusterSecret,
+          secret: this.secretForPeer(peer.nodeId),
           fromNodeId: this.nodeId,
           fromName: this.identity?.name ?? '',
         }).then((answer: any) => ({ peer, answer })),
@@ -2020,10 +2414,12 @@ export class MeshNode {
    * @param {object[]} rows - room rows from `rooms.mjs`.
    * @returns {object[]}
    */
-  #roomRows(rows: MeshRecord[]) {
+  #roomRows(rows: MeshRecord[], agents?: Map<string, string>) {
     const peers = new Set(this.peers().map((peer: MeshRecord) => peer.nodeId));
     const decorate = (member: MeshRecord) => ({
       ...member,
+      ...(member.nodeId === this.nodeId && agents?.has(member.sessionId)
+        ? { agentId: agents.get(member.sessionId) } : {}),
       // The rail lists members by name; the title and the local nickname are what
       // tell two sessions on one machine apart, so they travel with the row.
       name: this.#displayName(member),
@@ -2815,9 +3211,291 @@ export class MeshNode {
    * @param {{ room?: string, sessionId?: string, text?: string }} request - room, sender and body.
    * @returns {Promise<{ room: object, delivered: object[] }>}
    */
+
+  // ---------------------------------------------------------- context cards --
+
+  contextCardStore() {
+    return (this.contextCardDrafts ??= new ContextCardDraftStore(
+      join(meshRootDir(this.config.port), 'context-card-drafts.json'), { projects: this.projects },
+    ));
+  }
+
+  /** Pending-draft counts per room for the snapshot; loads once, lazily. */
+  #contextCardPendingCounts() {
+    if (this.contextCardPending === undefined) {
+      this.contextCardPending = {};
+      this.contextCardStore()
+        .list()
+        .then((rows: MeshRecord[]) => this.#refreshContextCardPending(rows))
+        .catch((error: any) => this.log('cannot load context card drafts', error));
+    }
+    return { ...this.contextCardPending };
+  }
+
+  #refreshContextCardPending(rows: MeshRecord[]) {
+    const counts: Record<string, number> = {};
+    for (const row of rows)
+      if (row.status === 'pending') counts[row.roomId] = (counts[row.roomId] ?? 0) + 1;
+    this.contextCardPending = counts;
+    return counts;
+  }
+
+  async #contextCardRows() {
+    const rows = await this.contextCardStore().list();
+    this.#refreshContextCardPending(rows);
+    return rows;
+  }
+
+  /** The human at this machine, proven to be a member of the room. */
+  #contextCardHuman(room: MeshRecord) {
+    const key = memberKey(this.nodeId, HUMAN_SESSION_ID);
+    const member = room.members.find((m: any) => m.key === key);
+    if (!member) throw new TransportError('请先以本人身份加入这个房间', 'NOT_ROOM_MEMBER');
+    return member;
+  }
+
+  #contextCardLocalMembers(room: MeshRecord) {
+    return room.members
+      .filter((m: any) => m.nodeId === this.nodeId && m.sessionId !== HUMAN_SESSION_ID)
+      .map((m: any) => ({
+        sessionId: m.sessionId,
+        name: m.name ?? '',
+        title: this.#titleOf(m) || m.name || m.sessionId,
+        live: this.#liveAgentId(m.sessionId) !== '',
+      }));
+  }
+
+  /**
+   * One local Agent submits a context-card draft. The draft is stored on
+   * this machine only; nothing is shared until the person confirms it in
+   * the panel. Author identity comes from the executing session.
+   */
+  async submitContextCardDraft(request: MeshRecord = {}) {
+    await this.#ready();
+    const sessionId = typeof request.sessionId === 'string' ? request.sessionId.trim() : '';
+    if (sessionId === '' || sessionId === HUMAN_SESSION_ID || sessionId.includes('/'))
+      throw new TransportError('上下文卡草稿只能由本地 Agent 会话提交', 'BAD_REQUEST');
+    const room = this.#roomOrThrow(request.roomId ?? request.room);
+    this.#assertRoomWritable(room);
+    const key = this.#roomCallerKey(sessionId);
+    const member = room.members.find((m: any) => m.key === key);
+    if (!key || !member) throw new TransportError('提交会话不是这个房间的成员', 'NOT_ROOM_MEMBER');
+    const fields = normalizeContextCardFields(request);
+    const boundedId = key.slice(this.nodeId.length + 1);
+    // Workspace name only, never the absolute cwd: the card is read by the
+    // whole room once confirmed.
+    let cwd = this.known.get(sessionId)?.cwd ?? this.known.get(boundedId)?.cwd ?? '';
+    if (!cwd) {
+      try {
+        const row = this.agents
+          ?.list?.()
+          .find((agent: MeshRecord) => agent?.id === sessionId || agent?.id === boundedId);
+        if (typeof row?.cwd === 'string') cwd = row.cwd;
+      } catch {
+        // A catalogue failure must not block the draft; the name is a label.
+      }
+    }
+    const draft = {
+      draftId: randomUUID(),
+      roomId: room.id,
+      authorKey: key,
+      sessionTitle: cleanName(this.#titleOf(member) || member.name || '', '').slice(0, 200),
+      workspace: workspaceLabel(cwd).slice(0, 120),
+      ...fields,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+    assertContextCardFits(draft);
+    const saved = await this.contextCardStore().add(draft);
+    await this.#contextCardRows();
+    // The waiting request this draft answers is done.
+    this.contextCardRequests?.delete(`${room.id}\n${boundedId}`);
+    this.contextCardRequests?.delete(`${room.id}\n${sessionId}`);
+    return {
+      status: 'pending',
+      draftId: saved.draftId,
+      roomId: room.id,
+      message: '草稿已保存在本机，等待本人在面板「文档」页确认后才会分享到房间。',
+    };
+  }
+
+  /** Pending drafts for the panel, with everything the confirm UI needs. */
+  async listContextCardDrafts(request: MeshRecord = {}) {
+    await this.#ready();
+    const room = this.#roomOrThrow(request.roomId ?? request.room);
+    const human = this.#contextCardHuman(room);
+    const confirmedBy = this.#titleOf(human) || human.name || this.identity?.name || '';
+    const rows = await this.#contextCardRows();
+    const now = Date.now();
+    const requests = [...(this.contextCardRequests?.values() ?? [])].filter(
+      (row: MeshRecord) => row.roomId === room.id && now - Date.parse(row.requestedAt) < 30 * 60 * 1000,
+    );
+    return {
+      status: 'ready',
+      drafts: rows
+        .filter((row: MeshRecord) => row.roomId === room.id && row.status === 'pending')
+        .map((row: MeshRecord) => ({
+          ...row,
+          title: contextCardTitle(row, row.createdAt),
+          rendered: renderContextCard(row, { confirmedBy }),
+        })),
+      requests,
+      localMembers: this.#contextCardLocalMembers(room),
+    };
+  }
+
+  /**
+   * The person confirms one draft: mint the shared document (routed to the
+   * canonical Leader), then announce it with a room message pinning that
+   * exact version. Idempotent; any failure keeps the draft pending.
+   */
+  async confirmContextCard(request: MeshRecord = {}) {
+    await this.#ready();
+    if (request.via !== 'panel')
+      throw new TransportError('上下文卡只能由本人在面板确认分享', 'FORBIDDEN');
+    const rows = await this.#contextCardRows();
+    const draft = rows.find((row: MeshRecord) => row.draftId === request.draftId);
+    if (!draft) throw new TransportError('找不到这张上下文卡草稿', 'NOT_FOUND');
+    const room = this.#roomOrThrow(draft.roomId);
+    this.#assertRoomWritable(room);
+    const human = this.#contextCardHuman(room);
+    const confirmedBy = cleanName(this.#titleOf(human) || human.name || this.identity?.name || '', '');
+    const store = this.contextCardStore();
+    let result: MeshRecord;
+    try {
+      result = await confirmContextCardDraft({
+        draft,
+        edits: request.edits,
+        confirmedBy,
+        save: (row: MeshRecord) => store.mutate(row.draftId, () => row),
+        createDocument: async ({ title, content, draftId }: MeshRecord) => {
+          const created = await this.documentOperation('createDocument', {
+            roomId: room.id,
+            title,
+            content,
+            message: '上下文卡（经本人确认分享）',
+            // Stable per draft: a retry after a lost response reuses the
+            // same document instead of minting a second one.
+            requestId: `context-card:${draftId}`,
+            via: 'panel',
+          });
+          const document = created?.document;
+          if (!document?.documentId || !document?.headRevisionId)
+            throw new TransportError('共享文档创建结果不完整，草稿已保留', 'DOC_LEADER_UNAVAILABLE');
+          return {
+            documentId: document.documentId,
+            revisionId: document.headRevisionId,
+            contentHash: hashContent(content),
+          };
+        },
+        announce: async (pin: MeshRecord) => {
+          await this.sayInRoom({
+            room: room.id,
+            sessionId: HUMAN_SESSION_ID,
+            // Deterministic id: sayInRoom deduplicates a retried announce.
+            messageId: `context-card-${pin.draftId}`,
+            text:
+              `上下文卡已分享：《${pin.title}》\n` +
+              `由本地会话整理、经我确认。已确认决策 ${pin.decisions} 条、待澄清问题 ${pin.openQuestions} 条；` +
+              '引用这条消息固定的文档版本即可，代码与原始会话未离开本机。',
+            contextSelection: {
+              selectedDocumentVersions: [
+                { documentId: pin.documentId, revisionId: pin.revisionId, contentHash: pin.contentHash },
+              ],
+            },
+          });
+        },
+      });
+    } catch (error: any) {
+      await this.#contextCardRows().catch(() => {});
+      if (error?.code === 'DOC_LEADER_UNAVAILABLE')
+        throw new TransportError(
+          '房间 Leader 当前离线，上下文卡未能分享；草稿已保留在待确认区，Leader 上线后重新确认即可。',
+          'DOC_LEADER_UNAVAILABLE',
+        );
+      throw error;
+    }
+    await this.#contextCardRows();
+    return {
+      status: 'shared',
+      alreadyShared: result.alreadyShared === true,
+      draft: result.draft,
+      title: result.title ?? contextCardTitle(result.draft, result.draft.createdAt),
+    };
+  }
+
+  /** The person discards one pending draft. Shared cards cannot be undone. */
+  async discardContextCard(request: MeshRecord = {}) {
+    await this.#ready();
+    if (request.via !== 'panel')
+      throw new TransportError('上下文卡只能由本人在面板丢弃', 'FORBIDDEN');
+    const rows = await this.#contextCardRows();
+    const draft = rows.find((row: MeshRecord) => row.draftId === request.draftId);
+    if (!draft) throw new TransportError('找不到这张上下文卡草稿', 'NOT_FOUND');
+    const room = this.#roomOrThrow(draft.roomId);
+    this.#contextCardHuman(room);
+    if (draft.status === 'shared')
+      throw new TransportError('这张上下文卡已经分享，不能丢弃', 'BAD_REQUEST');
+    const saved =
+      draft.status === 'discarded'
+        ? draft
+        : await this.contextCardStore().mutate(draft.draftId, (row: MeshRecord) => ({
+            ...row,
+            status: 'discarded',
+          }));
+    await this.#contextCardRows();
+    return { status: 'discarded', draft: saved };
+  }
+
+  /**
+   * Ask one local member session to digest its own context into a card.
+   * Asynchronous: the session is woken with instructions to call
+   * lan_mesh_context_card; the draft then appears in the pending area.
+   */
+  async requestContextCard(request: MeshRecord = {}) {
+    await this.#ready();
+    if (request.via !== 'panel')
+      throw new TransportError('只能由本人在面板请求生成上下文卡', 'FORBIDDEN');
+    const room = this.#roomOrThrow(request.roomId ?? request.room);
+    this.#assertRoomWritable(room);
+    this.#contextCardHuman(room);
+    const sessionId = typeof request.sessionId === 'string' ? request.sessionId.trim() : '';
+    const member = room.members.find(
+      (m: any) => m.nodeId === this.nodeId && m.sessionId === sessionId && sessionId !== HUMAN_SESSION_ID,
+    );
+    if (!member)
+      throw new TransportError('只能请求本机已加入这个房间的会话生成上下文卡', 'NOT_ROOM_MEMBER');
+    const title = this.#titleOf(member) || member.name || sessionId;
+    const text = [
+      `【上下文卡请求】房间「${room.name}」的本人请你把你当前会话的本地上下文整理成一张上下文卡，共同澄清需求。`,
+      '请调用 lan_mesh_context_card 工具提交草稿，参数：',
+      `- roomId: ${room.id}`,
+      '- goal: 你正在推进的目标（一句话到一段）',
+      '- decisions: 已经确认的决策（每条一句）',
+      '- openQuestions: 还需要房间共同澄清的问题（每条一句）',
+      '- references: 相关文件/文档引用（只写相对路径和名称，不要贴代码、密钥或本机绝对路径）',
+      '草稿只保存在本机，未经本人确认不会分享到房间；不要把代码原文或原始会话内容写进卡里。',
+    ].join('\n');
+    const woken = this.#wakeSession(sessionId, text, this.nodeId, {
+      id: randomUUID(),
+      room: room.id,
+      kind: 'context-card-request',
+      from: { nodeId: this.nodeId },
+    });
+    if (!woken)
+      throw new TransportError(
+        `会话「${title}」当前不在线，无法唤醒生成上下文卡；等它打开后再请求。`,
+        'SESSION_OFFLINE',
+      );
+    this.contextCardRequests ??= new Map();
+    const row = { roomId: room.id, sessionId, sessionTitle: title, requestedAt: new Date().toISOString() };
+    this.contextCardRequests.set(`${room.id}\n${sessionId}`, row);
+    return { status: 'requested', request: row };
+  }
+
   contextDeliveryStore() {
     return (this.contextLedger ??= new ContextDeliveryStore(
-      join(meshRootDir(this.config.port), 'context-deliveries.json'),
+      join(meshRootDir(this.config.port), 'context-deliveries.json'), { projects: this.projects },
     ));
   }
 
@@ -3081,7 +3759,8 @@ export class MeshNode {
         createSyncHandler({
           nodeId: () => this.nodeId,
           secret: () => this.config.clusterSecret,
-          trustedPeers: () => this.config.trustedPeers ?? [],
+          trustedPeers: () => this.trustedPeers,
+          admit: (senderNodeId: string) => this.admitPeer(senderNodeId),
           warn: this.log,
           serve: async ({ roomId, fromNodeId, cursor, limit }: MeshRecord) => {
             const room = findRoom(this.roomsDoc, roomId);
@@ -3431,9 +4110,12 @@ export class MeshNode {
     // Resolve every remote member node first, then deliver in parallel: a dead
     // node must not serialize the fan-out into one 8s timeout per peer.
     const remoteTargets = [];
+    const queued = new Set<string>();
     for (const [peerNodeId, members] of membersByNode(target)) {
       if (peerNodeId === this.nodeId) continue;
-      const peers = this.resolvePeers(peerNodeId);
+      if (!teamNoticeId && this.canTalkTo(peerNodeId) &&
+          this.projects?.enqueue({ ...base, to: peerNodeId }, peerNodeId, target)) queued.add(peerNodeId);
+      const peers = this.resolvePeers(peerNodeId).filter((peer: MeshRecord) => peer.nodeId === peerNodeId);
       if (peers.length === 0) {
         delivered.push({
           nodeId: peerNodeId,
@@ -3455,7 +4137,7 @@ export class MeshNode {
             address: peer.address,
             port: peer.httpPort,
             envelope: { ...base, to: peer.nodeId },
-            secret: this.config.clusterSecret,
+            secret: this.secretForPeer(peer.nodeId),
           });
           return {
             nodeId: peer.nodeId,
@@ -3469,6 +4151,13 @@ export class MeshNode {
       }),
     );
     delivered.push(...remoteResults);
+    for (const result of delivered) {
+      if (result.ok && queued.delete(result.nodeId)) this.projects?.ack(this.nodeId, base.id, result.nodeId);
+    }
+    for (const result of delivered) {
+      if (queued.has(result.nodeId)) Object.assign(result, { queued: true });
+    }
+    this.#projectInbox?.delivered(base, delivered);
     const latestRoom = this.roomsDoc.rooms[target.id] ?? target;
     return { room: this.#roomView(latestRoom), delivered };
   }
@@ -3492,25 +4181,83 @@ export class MeshNode {
     return this.roomsSyncPromise;
   }
 
+  // Only the serialized room-sync loop can dispatch retries. Pull membership
+  // first, then check the original recipients again immediately before send.
+  async #flushPending(ready: Set<string>) {
+    const store = this.projects;
+    if (!store) return;
+    const now = Date.now();
+    const blocked = new Set<string>();
+    for (const row of store.due(now, ready)) {
+      if (this.closed || Date.now() - now > ROOM_SYNC_TIMEOUT_MS) return;
+      const { origin, message, peer, envelope } = row;
+      const eligible = () => Date.now() < row.expires && this.canTalkTo(peer) &&
+        retryAllowed(row, this.roomsDoc.rooms[envelope.room], this.nodeId);
+      if (!eligible()) {
+        store.ack(origin, message, peer);
+        continue;
+      }
+      if (blocked.has(peer)) {
+        store.defer(row.seq, row.attempts, now);
+        continue;
+      }
+      const target = this.resolvePeers(peer).find((p: MeshRecord) => p.nodeId === peer);
+      store.defer(row.seq, row.attempts, now);
+      if (!target) continue;
+      try {
+        await this.verifyPeer(target);
+        if (this.closed) return;
+        if (!eligible()) {
+          store.ack(origin, message, peer);
+          continue;
+        }
+        const result = await deliverToPeer({
+          address: target.address, port: target.httpPort, envelope,
+          secret: this.secretForPeer(peer), timeoutMs: ROOM_SYNC_TIMEOUT_MS,
+        });
+        this.#projectInbox?.delivered(envelope, [{
+          nodeId: peer, ok: true, deliveredAt: result.receipt?.receivedAt,
+        }]);
+        store.ack(origin, message, peer);
+      } catch (error) {
+        blocked.add(peer);
+        this.log('Project delivery retry failed', error);
+      }
+    }
+  }
+
   async #syncRoomsOnce(peerNodeIds: any) {
     if (!this.started && !this.closed) await this.start();
     await this.#refreshNodeNames();
     const wanted = Array.isArray(peerNodeIds)
       ? peerNodeIds.map((id) => String(id ?? '').trim()).filter((id) => id !== '')
       : [];
-    const targets = [];
-    if (wanted.length === 0) targets.push(...this.#peerCandidates());
-    else for (const id of wanted) targets.push(...this.resolvePeers(id));
-    if (targets.length === 0) return { changed: false, synced: [], pushed: [] };
+    const candidates = [];
+    if (wanted.length === 0) candidates.push(...this.#peerCandidates());
+    else for (const id of wanted) candidates.push(...this.resolvePeers(id));
+    // Required mode: unpaired devices get no pull and no push. The refusal is
+    // reported per peer instead of silently skipped, so a stuck sync is
+    // diagnosable from the result alone.
+    const targets = candidates.filter((peer: MeshRecord) => this.canTalkTo(peer.nodeId));
+    const refused = candidates.filter((peer: MeshRecord) => !this.canTalkTo(peer.nodeId));
+    if (targets.length === 0 && refused.length === 0) {
+      this.projects?.purge();
+      return { changed: false, synced: [], pushed: [] };
+    }
 
-    const synced = [];
+    const synced: MeshRecord[] = refused.map((peer: MeshRecord) => ({
+      nodeId: peer.nodeId,
+      name: peer.name,
+      ok: false,
+      error: 'UNPAIRED: device is not paired',
+    }));
     let changed = this.roomsDirty;
     for (const peer of targets) {
       try {
         const answer = await pullStateFromPeer({
           address: peer.address,
           port: peer.httpPort,
-          secret: this.config.clusterSecret,
+          secret: this.secretForPeer(peer.nodeId),
           timeoutMs: ROOM_SYNC_TIMEOUT_MS,
           fromNodeId: this.nodeId,
           fromName: this.identity?.name ?? '',
@@ -3537,7 +4284,7 @@ export class MeshNode {
       }
     }
 
-    const pushed = [];
+    const pushed: MeshRecord[] = [];
     if (changed) {
       await this.#saveRooms();
       for (const peer of targets) {
@@ -3564,7 +4311,7 @@ export class MeshNode {
               sentAt: new Date().toISOString(),
               state: exportState(this.roomsDoc),
             },
-            secret: this.config.clusterSecret,
+            secret: this.secretForPeer(peer.nodeId),
             timeoutMs: ROOM_SYNC_TIMEOUT_MS,
           });
           if (peer.source === 'static') this.staticStatePushed.add(peer.nodeId);
@@ -3578,6 +4325,9 @@ export class MeshNode {
     // Keep the flag set while any peer missed the document, so the next round
     // retries instead of silently leaving that node behind.
     if (pushed.length > 0 && pushed.every((row) => row.ok)) this.roomsDirty = false;
+    const ready = new Set(synced.filter(r => r.ok && !pushed.some(p => p.nodeId === r.nodeId && !p.ok))
+      .map(r => r.nodeId));
+    await this.#flushPending(ready);
     return { changed, synced, pushed };
   }
 
@@ -4431,7 +5181,7 @@ export class MeshNode {
     this.roomsDirty = true;
     try {
       const save = (this.roomSaveQueue ?? Promise.resolve()).then(() =>
-        saveRoomState(this.roomsDoc, { port: this.config.port }),
+        saveRoomState(this.roomsDoc, { port: this.config.port, projects: this.projects }),
       );
       this.roomSaveQueue = save.catch(() => {});
       await save;
@@ -4716,13 +5466,16 @@ export class MeshNode {
       const woken = this.config.autoWake ? await this.#wakeWithContext(assignee.sessionId, text, envelope) : false;
       return [{ nodeId: this.nodeId, name: assignee.name, ok: true, local: true, woken }];
     }
-    const peers = this.resolvePeers(assignee.nodeId);
+    const queued = this.canTalkTo(assignee.nodeId) &&
+      this.projects?.enqueue(envelope, assignee.nodeId, room, task.id);
+    const peers = this.resolvePeers(assignee.nodeId).filter((p: MeshRecord) => p.nodeId === assignee.nodeId);
     if (peers.length === 0) {
       return [
         {
           nodeId: assignee.nodeId,
           name: assignee.name,
           ok: false,
+          ...(queued ? { queued: true } : {}),
           error: 'the assignee node is not visible on the network; it will learn the task on the next sync',
         },
       ];
@@ -4735,7 +5488,7 @@ export class MeshNode {
           address: peer.address,
           port: peer.httpPort,
           envelope: { ...envelope, to: `${peer.nodeId}/${assignee.sessionId}` },
-          secret: this.config.clusterSecret,
+          secret: this.secretForPeer(peer.nodeId),
         });
         rows.push({
           nodeId: peer.nodeId,
@@ -4746,6 +5499,10 @@ export class MeshNode {
       } catch (error) {
         rows.push({ nodeId: peer.nodeId, name: peer.name, ok: false, error: errorText(error) });
       }
+    }
+    if (queued) {
+      if (rows.some(result => result.ok)) this.projects?.ack(this.nodeId, envelope.id, assignee.nodeId);
+      else for (const result of rows) Object.assign(result, { queued: true });
     }
     return rows;
   }

@@ -23,6 +23,7 @@ export function DiscoverProjectsPanel({
     joining: '加入中…',
     hint: '同名项目已按房间编号区分，加入前请确认目标；加入仍由现有房间权限校验。',
     sameName: '同名项目',
+    emptySteps: ['对方机器上也打开 DSH，并启用本插件。', '两台机器连到同一个局域网（同一网段）。', '对方建好项目后，点左栏「发现项目」重新打开这里。'],
     ...labels,
   };
   const list = Array.isArray(rows) ? rows : [];
@@ -81,7 +82,14 @@ export function DiscoverProjectsPanel({
       'div',
       { className: 'lm-discoverResults', 'aria-live': 'polite' },
       list.length === 0
-        ? h('p', { className: 'lm-muted lm-discoverEmpty' }, copy.empty)
+        ? h(
+            'div',
+            { className: 'lm-discoverEmptyWrap' },
+            h('p', { className: 'lm-muted lm-discoverEmpty' }, copy.empty),
+            query
+              ? null
+              : h('ol', { className: 'lm-discoverGuide' }, ...(copy.emptySteps ?? []).map((step: string) => h('li', { key: step }, step))),
+          )
         : list.map((row) => {
             const leader = String(row?.leaderName ?? ''),
               device = String(row?.deviceName ?? '');

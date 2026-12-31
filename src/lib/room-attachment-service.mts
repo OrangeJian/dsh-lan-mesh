@@ -23,7 +23,8 @@ export async function openRoomAttachments({ dir, node, member, peerMember, publi
     store,
     nodeId: () => node.nodeId,
     secret: () => node.config.clusterSecret,
-    trustedPeers: () => node.config.trustedPeers ?? [],
+    trustedPeers: () => node.trustedPeers ?? node.config.trustedPeers ?? [],
+    admit: typeof node.admitPeer === 'function' ? (senderNodeId: string) => node.admitPeer(senderNodeId) : undefined,
     maxFileBytes: limits.maxFileBytes,
     warn: node.log,
     authorize: (r: any) => peerMember(r.roomId, r.senderNodeId) && ledger.authorize(r),
@@ -84,6 +85,10 @@ export async function openRoomAttachments({ dir, node, member, peerMember, publi
   // transaction queue while fetching /info, delivering envelopes or streaming
   // blob bytes. Job-state writes rejoin the serial queue briefly. (M3 #4)
   const replicate = async (e: any, peerId: string, allowDowngrade = false) => {
+    // Required pairing mode: attachment bytes and metadata never leave for
+    // an unpaired device; the job stays pending for a later retry.
+    if (node.canTalkTo?.(peerId) === false)
+      throw new TransportError('device is not paired', 'UNPAIRED', 403);
     const key = ledger.key(e);
     await setJob(e, peerId, 'pending');
     const peer = node.resolvePeers(peerId)[0];
@@ -94,7 +99,11 @@ export async function openRoomAttachments({ dir, node, member, peerMember, publi
     const desc = (await info.json()).node;
     if (!info.ok || desc?.nodeId !== peerId)
       throw new Error('peer identity mismatch or does not support room attachments');
-    const wire = { address: peer.address, port: peer.httpPort, secret: node.config.clusterSecret };
+    const wire = {
+      address: peer.address,
+      port: peer.httpPort,
+      secret: node.secretForPeer?.(peerId) ?? node.config.clusterSecret,
+    };
     // M3 #8 / Task 3 — an ordinary member that POSITIVELY advertises no attachment
     // support must still learn the message exists, but the readable note MAY NOT
     // widen who gets woken on that node.
@@ -166,7 +175,7 @@ export async function openRoomAttachments({ dir, node, member, peerMember, publi
         await sendBlob({
           peer: { ...peer, port: peer.httpPort, roomBlobs: 1 },
           nodeId: node.nodeId,
-          secret: node.config.clusterSecret,
+          secret: node.secretForPeer?.(peerId) ?? node.config.clusterSecret,
           roomId: e.room,
           attachment: ref,
           readable: await store.openRead(ref.blobId),
@@ -296,6 +305,7 @@ export async function openRoomAttachments({ dir, node, member, peerMember, publi
       // and our current membership. If nobody reachable holds it, fail clearly.
       for (const holderId of new Set<string>(room.members.map((m: any) => m.nodeId))) {
         if (holderId === node.nodeId) continue;
+        if (node.canTalkTo?.(holderId) === false) continue;
         let peer: MeshRecord;
         try {
           peer = node.resolvePeers(holderId)[0];
@@ -312,7 +322,7 @@ export async function openRoomAttachments({ dir, node, member, peerMember, publi
           await readPeerBlob({
             peer: { address: peer.address, port: peer.httpPort, nodeId: holderId, roomBlobs: 1 },
             nodeId: node.nodeId,
-            secret: node.config.clusterSecret,
+            secret: node.secretForPeer?.(holderId) ?? node.config.clusterSecret,
             roomId: request.room,
             attachment: ref,
             store,
@@ -366,6 +376,7 @@ export async function openRoomAttachments({ dir, node, member, peerMember, publi
         complete: true,
       };
       if (!leaderId || leaderId === node.nodeId) return empty;
+      if (node.canTalkTo?.(leaderId) === false) return { ...empty, complete: false };
       const peer = node.resolvePeers(leaderId)[0];
       if (!peer) return { ...empty, complete: false };
       const summary = { ...empty };
@@ -375,7 +386,7 @@ export async function openRoomAttachments({ dir, node, member, peerMember, publi
         const body = await fetchAttachmentManifest({
           peer: { address: peer.address, port: peer.httpPort, nodeId: leaderId },
           nodeId: node.nodeId,
-          secret: node.config.clusterSecret,
+          secret: node.secretForPeer?.(leaderId) ?? node.config.clusterSecret,
           roomId: room.id,
           cursor,
         });
@@ -445,7 +456,10 @@ export async function openRoomAttachments({ dir, node, member, peerMember, publi
         }));
       if (!candidates.length) return summary;
       const leaderId = room.leader?.nodeId;
-      const peer = leaderId && leaderId !== node.nodeId ? node.resolvePeers(leaderId)[0] : undefined;
+      const peer =
+        leaderId && leaderId !== node.nodeId && node.canTalkTo?.(leaderId) !== false
+          ? node.resolvePeers(leaderId)[0]
+          : undefined;
       if (!peer) {
         summary.unknown = candidates.map((item) => item.id);
         return summary;
@@ -461,7 +475,7 @@ export async function openRoomAttachments({ dir, node, member, peerMember, publi
           const body = await fetchAttachmentManifest({
             peer: { address: peer.address, port: peer.httpPort, nodeId: leaderId },
             nodeId: node.nodeId,
-            secret: node.config.clusterSecret,
+            secret: node.secretForPeer?.(leaderId) ?? node.config.clusterSecret,
             roomId: room.id,
             cursor,
           });

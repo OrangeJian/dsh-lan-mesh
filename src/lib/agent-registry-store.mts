@@ -53,7 +53,7 @@ function validate(value: any, nodeId: string) {
     rebuilt.definitions[key].revision = value.definitions[key].revision;
   return rebuilt;
 }
-export async function openAgentRegistry({ directory, nodeId, authorize, io = fs }: MeshRecord) {
+export async function openAgentRegistry({ directory, nodeId, authorize, io = fs, projects }: MeshRecord) {
   if (typeof authorize !== 'function') throw new Error('Registry requires current server authorization');
   await io.mkdir(directory, { recursive: true, mode: 0o700 });
   const file = join(directory, 'agent-registry.json');
@@ -87,6 +87,7 @@ export async function openAgentRegistry({ directory, nodeId, authorize, io = fs 
   } catch (error: any) {
     if (error.code !== 'ENOENT') throw error;
   }
+  projects?.bindings(current);
   let pending = Promise.resolve();
   return {
     read: () => structuredClone(current),
@@ -148,6 +149,7 @@ export async function openAgentRegistry({ directory, nodeId, authorize, io = fs 
           throw error;
         }
         current = next;
+        projects?.bindings(current);
         audit = nextAudit;
         return structuredClone(next.definitions[command.agentId]);
       });

@@ -22,6 +22,7 @@ export function WorkbenchNavigation({
     projects: '我的项目',
     archived: '已归档',
     home: '工作台',
+    digest: '回来汇总',
     todos: '我的待办',
     network: '网络总览',
     inbox: '收件箱',
@@ -38,7 +39,7 @@ export function WorkbenchNavigation({
     roomId && allowed.some((r) => r.id === roomId)
       ? 'room:' + roomId
       : 'view:' +
-        (['home', 'todos', 'network', 'inbox', 'manage', 'rooms', 'agents'].includes(view) ? view : 'inbox');
+        (['home', 'digest', 'todos', 'network', 'inbox', 'manage', 'rooms', 'agents'].includes(view) ? view : 'inbox');
   return h(
     'div',
     { className: 'lm-workbenchNavigationWrap' },
@@ -83,7 +84,7 @@ export function WorkbenchNavigation({
         h(
           'optgroup',
           { label: copy.workspaces },
-          ...['home', 'todos', 'network', 'inbox', 'manage', 'rooms', 'agents'].map((id) =>
+          ...['home', 'digest', 'todos', 'network', 'inbox', 'manage', 'rooms', 'agents'].map((id) =>
             h('option', { key: id, value: 'view:' + id }, copy[id]),
           ),
         ),

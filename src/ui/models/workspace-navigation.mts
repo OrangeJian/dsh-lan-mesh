@@ -32,7 +32,7 @@ export function filterJoinedProjects<T extends JoinedRoom>(input: T[], query = '
   });
 }
 
-const workspaceViews = ['home', 'todos', 'network', 'inbox', 'manage', 'rooms', 'agents'] as const;
+const workspaceViews = ['home', 'digest', 'todos', 'network', 'inbox', 'manage', 'rooms', 'agents'] as const;
 type View = (typeof workspaceViews)[number];
 export function workspaceNavigationTarget(
   value: unknown,

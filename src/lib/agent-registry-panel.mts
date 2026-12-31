@@ -19,6 +19,7 @@ export function createRegistryPanel({ node, directory }: MeshRecord) {
     if (!pending)
       pending = openAgentRegistry({
         directory,
+        projects: node.projects,
         nodeId: node.nodeId,
         authorize: async () => !closed && !node.closed,
       }).catch((error: any) => {

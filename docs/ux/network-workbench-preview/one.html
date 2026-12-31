@@ -3,7 +3,7 @@
 .lm-networkWorkbench h1{margin:0;font-size:21px;font-weight:600}.lm-networkWorkbench h2{margin:0;font-size:16px;overflow-wrap:anywhere}
 .lm-networkWorkbench .lm-networkHeader p,.lm-networkWorkbench .lm-networkHint{font-size:12px;line-height:1.7;color:var(--dsw-alias-label-secondary);margin:8px 0 0;overflow-wrap:anywhere}
 .lm-networkWorkbench .lm-networkRefresh{flex:none;min-height:34px}
-.lm-networkWorkbench .lm-networkStale{padding:12px 14px;border:1px solid var(--dsw-alias-state-warn,var(--dsw-alias-border-l1));border-radius:8px;font-size:12px;margin-bottom:16px}
+.lm-networkWorkbench .lm-networkStale{padding:12px 14px;border:1px solid var(--lm-state-warn,var(--dsw-alias-border-l1));border-radius:8px;font-size:12px;margin-bottom:16px}
 .lm-networkWorkbench .lm-networkSummary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 20px}
 .lm-networkWorkbench .lm-networkSummary>span{padding:14px 16px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;font-size:13px;overflow-wrap:anywhere}
 .lm-networkWorkbench .lm-networkToolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px}
@@ -49,4 +49,12 @@
  .lm-networkWorkbench .lm-networkTopology .lm-networkNode{position:static;transform:none;width:100%;box-sizing:border-box;padding:12px;font-size:12px}
  .lm-networkWorkbench .lm-networkCompactNotice{display:block}
 }
+
+/* Empty state: the three-step guide leads, topology shrinks to a footnote. */
+.lm-networkWorkbench .lm-networkGuide{border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);padding:16px 18px;margin-bottom:16px}
+.lm-networkWorkbench .lm-networkGuideTitle{margin:0 0 10px;font-size:14px;font-weight:600}
+.lm-networkWorkbench .lm-networkGuideSteps{margin:0;padding-left:20px;font-size:13px;line-height:1.9;color:var(--dsw-alias-label-secondary)}
+.lm-networkWorkbench .lm-networkTopologyEmpty{height:220px}
+@media(max-width:1100px){.lm-networkWorkbench .lm-networkTopologyEmpty{height:200px}}
+@media(max-width:650px){.lm-networkWorkbench .lm-networkTopologyEmpty{height:auto}}
 </style><div class="fixture-note">实际NetworkWorkbench组件 / 模拟数据 · 不连接真实节点 · 1 节点 · 全宽</div><main class="frame"><section class="lm-networkWorkbench" aria-label="网络总览"><header class="lm-networkHeader"><div><h1>网络总览</h1><p>节点发现、会话目录和执行状态分别核对。</p></div><button type="button" class="lm-btn lm-networkRefresh">刷新</button></header><div class="lm-networkSummary"><span>本机记录 1</span><span>发现节点 0</span><span>派发权限未核对</span></div><div class="lm-networkToolbar"><input type="search" class="lm-networkSearch" aria-label="搜索设备名称或节点ID" placeholder="搜索设备名称或节点 ID" value=""><div role="group" aria-label="网络显示方式"><button type="button" class="lm-networkModeTopology" aria-pressed="true">拓扑</button><button type="button" class="lm-networkModeList" aria-pressed="false">列表</button></div></div><div class="lm-networkLayout"><div class="lm-networkPrimary"><div class="lm-networkTopology"><svg class="lm-networkEdges" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg><button type="button" class="lm-networkNode lm-networkNodeSelected" aria-pressed="true" style="left:50%;top:50%"><strong>建哥的工作站</strong><span class="lm-networkNodeId">node-0-f3a0b2</span><span class="lm-networkNodeFact">本机</span><span class="lm-networkNodeFact">目录会话 3</span></button></div><p class="lm-networkCompactNotice">小窗以节点排列显示；节点详情和列表入口保持可用。</p><p class="lm-networkHint">连线仅表示本机发现节点的观测关系，不代表传输健康、Peer之间互联或可向Agent派发任务。</p></div><aside class="lm-networkDetail" aria-label="所选节点详情"><h2>建哥的工作站</h2><p class="lm-networkDetailId">node-0-f3a0b2</p><dl><dt>来源</dt><dd>本机</dd><dt>最近观测</dt><dd>本机记录</dd><dt>目录会话</dt><dd>目录会话 3</dd><dt>执行状态</dt><dd>正在运行 1</dd><dt>授权</dt><dd>派发权限未核对</dd></dl><p class="lm-networkHint">目录可能不完整；未找到会话不能直接视为零。</p></aside></div></section></main></html>

@@ -1,3 +1,4 @@
+import { RoomMessages } from './room-messages.mjs';
 import { createReadStream } from 'node:fs';
 /**
  * Persistent node identity and the on-disk message store for the LAN mesh.
@@ -99,6 +100,89 @@ function queueInboxWrite<T>(file: string, operation: () => Promise<T>) {
   return pending;
 }
 
+// Only running nodes hold an open database. Offline readers still use the log.
+const histories = new Map<string, RoomMessages>();
+const unterminated = new Set<string>();
+
+async function journalStamp(file: string) {
+  try {
+    return await roomLogStamp(file);
+  } catch (error: any) {
+    if (error.code === 'ENOENT') return 'missing';
+    throw error;
+  }
+}
+
+function disableHistory(file: string, db: RoomMessages) {
+  if (histories.get(file) === db) histories.delete(file);
+  db.close();
+}
+
+async function currentHistory(file: string) {
+  const db = histories.get(file);
+  if (!db) return;
+  try {
+    if (db.matches(await journalStamp(file))) return db;
+  } catch {
+    // Never let an unavailable index block journal writes.
+  }
+  disableHistory(file, db);
+}
+
+async function mirror(file: string, db: RoomMessages | undefined, rows: MeshRecord[], incremental: boolean) {
+  if (!db) return;
+  try {
+    db.sync(rows, await roomLogStamp(file), incremental);
+  } catch {
+    disableHistory(file, db);
+  }
+}
+
+export function loadNodeInbox(options: MeshRecord) {
+  const file = inboxFile(options.port, options.primaryPort);
+  return queueInboxWrite(file, async () => {
+    const stamp = await journalStamp(file);
+    const raw = stamp === 'missing' ? '' : await readFile(file, 'utf8');
+    if (raw && !raw.endsWith('\n')) unterminated.add(file);
+    else unterminated.delete(file);
+    const records = parseInbox(raw);
+    let db: RoomMessages | undefined;
+    if (process.env.DSH_LAN_MESH_ROOM_SQLITE !== '0' && !histories.has(file)) {
+      try {
+        const dir = meshRootDir(options.port, options.primaryPort);
+        await mkdir(dir, { recursive: true, mode: 0o700 });
+        db = new RoomMessages(dir);
+        if (stamp !== await journalStamp(file)) throw Error('Inbox changed during import');
+        if (!db.matches(stamp)) {
+          if (stamp === 'missing' && db.hasMessages()) throw Error('Missing inbox journal');
+          db.sync(records, stamp);
+        }
+        histories.set(file, db);
+      } catch (error) {
+        db?.close();
+        db = undefined;
+        warn(options, 'Cannot open project message SQLite database', error);
+      }
+    }
+    const active = () => db && histories.get(file) === db;
+    return {
+      records,
+      status: () => active() ? 'sqlite' : process.env.DSH_LAN_MESH_ROOM_SQLITE === '0' ? 'log' : 'degraded',
+      delivered(message: MeshRecord, results: MeshRecord[]) {
+        if (!db || !active()) return;
+        try {
+          db.delivered(message, results);
+        } catch (error) {
+          warn(options, 'Cannot save project delivery status', error);
+        }
+      },
+      close() {
+        if (db && active()) disableHistory(file, db);
+      },
+    };
+  });
+}
+
 /**
  * Append one delivered envelope to the durable inbox log.
  * @param {object} record - stored record (envelope plus local metadata).
@@ -109,7 +193,10 @@ export async function appendInbox(record: MeshRecord, options: MeshRecord = {}) 
   const body = `${JSON.stringify(record)}\n`;
   await queueInboxWrite(file, async () => {
     await mkdir(meshRootDir(options.port, options.primaryPort), { recursive: true, mode: 0o700 });
-    await appendFile(file, body, { mode: 0o600 });
+    const db = await currentHistory(file);
+    await appendFile(file, unterminated.has(file) ? '\n' + body : body, { mode: 0o600 });
+    unterminated.delete(file);
+    if (db) await mirror(file, db, [JSON.parse(body)], true);
   });
 }
 
@@ -128,6 +215,10 @@ export async function readInbox(options: MeshRecord = {}) {
   } catch {
     return [];
   }
+  return parseInbox(raw).slice(-limit);
+}
+
+function parseInbox(raw: string) {
   const records = [];
   for (const line of raw.split('\n')) {
     if (line.trim().length === 0) continue;
@@ -138,7 +229,7 @@ export async function readInbox(options: MeshRecord = {}) {
       // A partially written trailing line is expected after a crash.
     }
   }
-  return records.slice(-limit);
+  return records;
 }
 
 /** File holding this node's full replica of the room document. */
@@ -164,6 +255,7 @@ export async function rewriteInbox(records: any, options: MeshRecord = {}) {
   return queueInboxWrite(file, async () => {
     try {
       await mkdir(dir, { recursive: true, mode: 0o700 });
+      const db = await currentHistory(file);
       let checkpoint = body;
       if (options.preserveUnlisted === true) {
         let existing = '';
@@ -196,7 +288,7 @@ export async function rewriteInbox(records: any, options: MeshRecord = {}) {
               JSON.stringify({
                 ...previous,
                 ...update,
-                envelope: { ...previous.envelope, ...update.envelope },
+                envelope: { ...previous.envelope, ...update.envelope, sentAt: previous.envelope.sentAt ?? update.envelope.sentAt },
                 read: previous.read === true || update.read === true,
               }),
             );
@@ -215,6 +307,9 @@ export async function rewriteInbox(records: any, options: MeshRecord = {}) {
       const temp = `${file}.tmp`;
       await writeFile(temp, checkpoint, { mode: 0o600 });
       await rename(temp, file);
+      unterminated.delete(file);
+      if (db) await mirror(file, db, options.preserveUnlisted === true ? records : parseInbox(checkpoint),
+        options.preserveUnlisted === true);
       // Every offset the sidecar holds points into the file just replaced.
       await unlink(roomIndexFile(options.port, options.primaryPort)).catch(() => {});
     } catch (error) {
@@ -350,7 +445,8 @@ export async function loadRoomState(options: MeshRecord = {}) {
     return emptyState();
   }
   try {
-    return normalizeState(parsed);
+    const state = normalizeState(parsed);
+    return options.projects?.sync('rooms', state, true) ?? state;
   } catch (error) {
     warn(options, 'rooms.json does not normalize, starting empty', error);
     return emptyState();
@@ -376,6 +472,7 @@ export async function saveRoomState(state: MeshRecord, options: MeshRecord = {})
     const temp = `${file}.tmp`;
     await writeFile(temp, `${JSON.stringify(normalized, null, 2)}\n`, { mode: 0o600 });
     await rename(temp, file);
+    options.projects?.sync('rooms', normalized);
   } catch (error) {
     warn(options, 'cannot write rooms.json', error);
     throw error;
@@ -492,6 +589,7 @@ async function scanLog(
     }
     const envelope = record?.envelope;
     if (
+      !['room-message', 'room-task'].includes(envelope?.kind) ||
       typeof envelope?.room !== 'string' ||
       typeof envelope.id !== 'string' ||
       typeof envelope.from?.nodeId !== 'string'
@@ -780,6 +878,15 @@ export async function readRoomHistory(options: MeshRecord = {}) {
   // One queue for the log and its sidecar: an append or a rewrite must never
   // land between reading offsets and reading the bytes they point at.
   return queueInboxWrite(file, async () => {
+    const db = await currentHistory(file);
+    if (db) {
+      try {
+        return pageFromScan({ buffer: db.page(room, before, limit) }, room, limit);
+      } catch (error: any) {
+        if (error.message === 'room history cursor no longer available') throw error;
+        disableHistory(file, db);
+      }
+    }
     let index = null;
     try {
       index = await reconcileRoomIndex(file, sidecar);

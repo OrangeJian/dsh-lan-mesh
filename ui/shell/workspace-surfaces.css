@@ -14,3 +14,15 @@
 @media(max-width:900px){.lm-workspacePage{padding:18px}.lm-deviceRow{align-items:flex-start;flex-direction:column;gap:12px}.lm-deviceFacts{width:100%;min-width:0}.lm-managementFacts{grid-template-columns:100px minmax(0,1fr);padding:16px;gap:12px}.lm-shellStale{margin:0 12px 10px}}
 
 .lm-workspacePageHead>.lm-btn{flex:none;white-space:nowrap}
+
+/* Management page: facts, reclaim report and agent identity stack tightly
+   instead of the facts page stretching to fill the pane. */
+.lm-managementWorkspace{flex:none;padding-bottom:8px}
+.lm-managementWorkspace .lm-workspacePageHead{margin-bottom:14px}
+.lm-managementWorkspace .lm-managementFacts{gap:10px 24px;padding:16px 18px}
+.lm-managementWorkspace .lm-workspaceHint{margin:12px 0}
+.lm-managementWorkspace .lm-diagnosticHelp{margin:14px 0 0}
+.lm-handoff label{display:grid;gap:6px;margin:12px 0;font-size:13px}
+.lm-handoff select{width:100%;min-width:0;max-width:100%}
+.lm-handoff li{overflow-wrap:anywhere}
+.lm-handoffExcerpt{max-height:240px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.5}

@@ -28,6 +28,7 @@ import { deriveCandidateAuthority } from './lib/m6-candidate-authority.mjs';
 import { normalizeStaticPeers } from './lib/static-peers.mjs';
 import { Notifier } from './lib/notify.mjs';
 import { teamToolDefinitions } from './lib/team-tools.mjs';
+import { createSessionHandoff } from './lib/session-handoff.mjs';
 import { createRegistryPanel } from './lib/agent-registry-panel.mjs';
 import { meshRootDir } from './lib/store.mjs';
 
@@ -52,6 +53,13 @@ const DEFAULTS = {
   clusterSecret: '',
   autoWake: true,
   trustedPeers: [],
+  /**
+   * Device pairing: 'auto' decides once on first start (new installs require
+   * pairing, existing installs stay open), 'required' refuses unpaired
+   * devices, 'open' keeps same-subnet delivery. The persisted mode can also
+   * be switched from the panel; an explicit config value wins over it.
+   */
+  pairingMode: 'auto',
   /**
    * Optional generic webhook for out-of-band notifications. The primary
    * channel is discovered at send time from the local `@xmanrui/dsh-im`
@@ -144,6 +152,9 @@ function resolveConfig(raw: any) {
     trustedPeers: Array.isArray(value.trustedPeers)
       ? value.trustedPeers.filter((item: unknown) => typeof item === 'string' && item !== '')
       : DEFAULTS.trustedPeers,
+    pairingMode: ['auto', 'required', 'open'].includes(value.pairingMode)
+      ? value.pairingMode
+      : DEFAULTS.pairingMode,
     notifyWebhook: typeof value.notifyWebhook === 'string' ? value.notifyWebhook.trim() : DEFAULTS.notifyWebhook,
   };
 }
@@ -1108,6 +1119,7 @@ export function apply(ctx: MeshRecord, rawConfig: any) {
     log,
   });
   const registryPanel = createRegistryPanel({ node, directory: meshRootDir(config.port) });
+  const handoff = createSessionHandoff(node, registryPanel, () => ctx.get('sessionQuery'));
   // M6 Owner human plan and result-review entries: reachable only through the
   // owner-only panel route below. Identity and Room authority are derived
   // inside each entry.
@@ -2007,6 +2019,10 @@ export function apply(ctx: MeshRecord, rawConfig: any) {
         }),
       ]);
       switch (endpoint) {
+        case 'handoffPreview':
+          return { ok: true, value: await handoff.preview(str('source'), str('target')) };
+        case 'handoffConfirm':
+          return { ok: true, value: await handoff.apply(str('token')) };
         case 'agentRegistry':
           return { ok: true, value: { agents: await registryPanel.list() } };
         case 'teamOverview':
@@ -2027,6 +2043,34 @@ export function apply(ctx: MeshRecord, rawConfig: any) {
           return handleResultEndpoint('reject', request);
         case 'agentRegistryCommand':
           return { ok: true, value: await registryPanel.command(request.command, str('requestId')) };
+        // Context cards: drafts are local-only until the person confirms
+        // here; the panel channel is owner-only, and `via` carries that
+        // fact instead of a sessionId the payload could forge.
+        case 'contextCardDrafts':
+          return { ok: true, value: await node.listContextCardDrafts({ roomId: str('roomId') }) };
+        case 'contextCardConfirm':
+          return {
+            ok: true,
+            value: await node.confirmContextCard({
+              draftId: str('draftId'),
+              edits: request.edits,
+              via: 'panel',
+            }),
+          };
+        case 'contextCardDiscard':
+          return {
+            ok: true,
+            value: await node.discardContextCard({ draftId: str('draftId'), via: 'panel' }),
+          };
+        case 'contextCardRequest':
+          return {
+            ok: true,
+            value: await node.requestContextCard({
+              roomId: str('roomId'),
+              sessionId: str('sessionId'),
+              via: 'panel',
+            }),
+          };
         case 'contextDeliveries':
           return {
             ok: true,
@@ -2101,6 +2145,18 @@ export function apply(ctx: MeshRecord, rawConfig: any) {
           const name = String(value.document.title ?? 'document').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_') + '.md';
           return { ok: true, value: { status: 'ready', content: value.document.content, name } };
         }
+        // Pairing actions take only a nodeId (or mode): identity, secrets and
+        // peer addresses are all derived server-side, never from the payload.
+        case 'pairingRequest':
+          return { ok: true, value: await node.pairingRequest(str('nodeId')) };
+        case 'pairingAccept':
+          return { ok: true, value: await node.pairingAccept(str('nodeId')) };
+        case 'pairingReject':
+          return { ok: true, value: await node.pairingReject(str('nodeId')) };
+        case 'pairingRevoke':
+          return { ok: true, value: await node.pairingRevoke(str('nodeId')) };
+        case 'pairingSetMode':
+          return { ok: true, value: await node.pairingSetMode(str('mode')) };
         case 'snapshot':
           return {
             ok: true,
@@ -2386,6 +2442,7 @@ export function apply(ctx: MeshRecord, rawConfig: any) {
           '- 房间的 leader 负责用 lan_mesh_room_task action=assign 分配任务，成员用 action=status 更新进度；房间内沟通用 lan_mesh_room_say，只有同房间成员会收到；',
           '- 收到别人发来的消息会以用户消息形式出现在会话里，按需回复即可；',
           '- 需要通知人时用 lan_mesh_notify：它会自主查找本机可用通知渠道（微信 im 等），只有一个就自动发，多个则挂起让用户在面板二次确认；房间任务被置 done 时会自动触发；',
+          '- 需要把本地上下文带进房间共同澄清时，用 lan_mesh_context_card 提交结构化草稿（目标/已确认决策/待澄清问题/相对路径引用）；草稿只存本机，经本人确认后才分享，不要把代码原文写进卡里；',
           '- 只把要对方处理的内容发出去，不要把本机路径、密钥或未公开的上下文一并发送。',
         ].join('\n'),
         interpolate: false,

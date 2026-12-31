@@ -195,6 +195,16 @@ const answers = {
       unread: 0,
       autoWake: false,
       secured: false,
+      security: { mode: 'required', pairedCount: 1, pendingIn: 1, clusterSecret: false },
+    },
+    pairing: {
+      mode: 'required',
+      pairedCount: 1,
+      pendingIn: [{ nodeId: 'node-pending', name: 'Pending device' }],
+      pendingOut: [],
+      paired: [{ nodeId: 'node-paired', name: 'Paired device' }],
+      trustedPeers: [],
+      clusterSecretSet: false,
     },
     peers: [],
     // The inbox is what arrived here, plus the node's own copies of what it
@@ -461,6 +471,10 @@ const answers = {
       viewer: { sessionId: 'human', isMember: true, isLeader: false, role: 'member' },
     },
   },
+  contextCardDrafts: { status: 'ready', drafts: [], requests: [], localMembers: [] },
+  contextCardConfirm: { status: 'shared', alreadyShared: false },
+  contextCardDiscard: { status: 'discarded' },
+  contextCardRequest: { status: 'requested' },
   notifyConfirm: { status: 'sent', summary: '已通过 wechat · 我 通知', ok: true },
   notifyDismiss: { ok: true },
   // A successful send: with no delivery failures the composer clears itself,
@@ -544,6 +558,26 @@ const fetch = async (route, init) => {
     const room = answers.snapshot.rooms.mine.find(row=>row.id===payload.roomId);
     room.localPreferences = {...room.localPreferences,...payload.patch};
     return {ok:true,json:async()=>({type:'server-response',rpcId:body.rpcId,result:{ok:true,value:room.localPreferences}})};
+  }
+  if (endpoint.startsWith('pairing')) {
+    const pairing = answers.snapshot.pairing;
+    if (endpoint === 'pairingAccept') {
+      pairing.pendingIn = pairing.pendingIn.filter(row => row.nodeId !== payload.nodeId);
+      pairing.paired.push({ nodeId: payload.nodeId, name: 'Pending device' });
+      pairing.pairedCount = pairing.paired.length;
+      answers.snapshot.self.security.pendingIn = 0;
+      answers.snapshot.self.security.pairedCount = pairing.pairedCount;
+    }
+    if (endpoint === 'pairingReject') pairing.pendingIn = pairing.pendingIn.filter(row => row.nodeId !== payload.nodeId);
+    if (endpoint === 'pairingRevoke') {
+      pairing.paired = pairing.paired.filter(row => row.nodeId !== payload.nodeId);
+      pairing.pairedCount = pairing.paired.length;
+    }
+    if (endpoint === 'pairingSetMode') {
+      pairing.mode = payload.mode;
+      answers.snapshot.self.security.mode = payload.mode;
+    }
+    return { ok: true, json: async () => ({ type: 'server-response', rpcId: body.rpcId, result: { ok: true, value: { status: 'ok' } } }) };
   }
   if (answers[endpoint] === undefined) throw new Error(`unexpected endpoint ${endpoint}`);
   if(endpoint==='roomDetail'&&emulateRoomRead){for(const message of answers.snapshot.inbox.messages)if(message.room===payload.room)message.read=true;answers.snapshot.inbox.unread=answers.snapshot.inbox.messages.filter(message=>!message.read&&!(message.from?.nodeId==='node-a'&&(!message.from.sessionId||message.from.sessionId==='human'))).length;}
@@ -904,7 +938,7 @@ const afterUnmount = asked.filter(e => e === 'agents').length;
 railTimer.fn();
 checks.push(['unmount removes and disables the rail poll', ![...intervals.values()].includes(railTimer) && asked.filter(e => e === 'agents').length === afterUnmount]);
 checks.push(
-  ['preflight distinguishes local trust and discovery',count('lm-preflight')===1&&lastText.includes('2 台已发现 · 1 台在本机白名单')&&lastText.includes('SQLite 已读记录已加载')],
+  ['preflight distinguishes local trust and discovery',count('lm-preflight')===1&&lastText.includes('2 台已发现 · 0 台已配对 · 1 台在本机白名单')&&lastText.includes('SQLite 已读记录已加载')],
   ['the panel opens on the work center',count('lm-workCenter')===1&&lastText.includes('项目进展')&&lastText.includes('Split the panel')],
   ['the panel leaves the sidebar to the native slot', count('lm-rail') === 0],
 );
@@ -1553,8 +1587,8 @@ checks.push([
 
 // Exercise the actual documents component with endpoint DTOs, rather than source checks.
 let docConflict=false, docFailure=false, docCalls=[], contextPicked=null;
-const docView={documentId:'doc-aaaaaaaaaaaa',roomId:'room-test',title:'Test',headRevisionId:'rev-aaaaaaaaaaaa',contentHash:'a'.repeat(64),content:'original',canConfirm:true,isMaintainer:true};
-const docCall=async(method,payload)=>{docCalls.push({method,payload});if(method==='documents')return {status:'ready',documents:[docView]};if(method==='documentRead')return {status:'ready',document:docView,revision:{revisionId:docView.headRevisionId}};if(method==='documentPropose'){if(docFailure)throw Error('offline');return docConflict ? {status:'conflict',proposal:{proposalId:'prop-aaaaaaaaaaaa'}} : {status:'clean'};}if(method==='documentResolve')return {status:'pending',proposal:{proposalId:'prop-aaaaaaaaaaaa'}};if(method==='documentCreate'||method==='documentImport')return {status:'ready',document:docView};if(method==='documentHistory')return {status:'ready',revisions:[{revisionId:'rev-old',message:'old'}],events:[]};return {status:'ready'};};
+const docView={relatedTaskId:null,documentId:'doc-aaaaaaaaaaaa',roomId:'room-test',title:'Test',headRevisionId:'rev-aaaaaaaaaaaa',contentHash:'a'.repeat(64),content:'original',canConfirm:true,isMaintainer:true};
+const docCall=async(method,payload)=>{docCalls.push({method,payload});if(method==='documents')return {status:'ready',documents:[docView]};if(method==='documentRead')return {status:'ready',document:docView,revision:{revisionId:docView.headRevisionId,createdAt:'2026-12-01T12:23:45Z'}};if(method==='documentPropose'){if(docFailure)throw Error('offline');return docConflict ? {status:'conflict',proposal:{proposalId:'prop-aaaaaaaaaaaa'}} : {status:'clean'};}if(method==='documentResolve')return {status:'pending',proposal:{proposalId:'prop-aaaaaaaaaaaa'}};if(method==='documentCreate'||method==='documentImport')return {status:'ready',document:docView};if(method==='documentHistory')return {status:'ready',revisions:[{revisionId:'rev-old',message:'old'}],events:[]};return {status:'ready'};};
 const DocComponent=()=>window.__documentsPane({roomId:'room-test',call:docCall,isMember:true,contextDocuments:[],onContextSelect:ref=>contextPicked=ref});
 const docClick=async(token)=>{const n=lastNodes.find(n=>hasClass(n,token));if(!n)throw Error('missing document control '+token);await n.props.onClick();await settleIn(DocComponent);};
 await switchTo(DocComponent);
@@ -1563,6 +1597,7 @@ for(const [token,value] of [['lm-docTitleInput','New'],['lm-docContentInput','bo
 await docClick('lm-docCreateBtn');
 checks.push(['documents create passes explicit content',docCalls.some(c=>c.method==='documentCreate'&&c.payload.content==='body')]);
 checks.push(['documents read renders server content',lastText.includes('original')]);
+checks.push(['document revision shows creation timestamp without a phantom task',/更新于 2026-12-0[12] /.test(lastText) && count('lm-docRowTask')===0]);
 const selectContext=lastNodes.find(n=>n.type==='button'&&n.children.includes('选择此版本为上下文'));selectContext.props.onClick();
 checks.push(['context pins revision and hash',contextPicked?.revisionId===docView.headRevisionId&&contextPicked?.contentHash===docView.contentHash]);
 const editTab=lastNodes.filter(n=>hasClass(n,'lm-docTab'))[1];editTab.props.onClick();await settleIn(DocComponent);
@@ -1644,6 +1679,35 @@ lastNodes.find(n=>hasClass(n,'lm-contextDeliveriesToggle')).props.onClick();awai
 const DeferredDelivery=()=>window.__documentsPane({roomId:'room-old-audit',call:async(method,payload)=>method==='contextDeliveries'?await new Promise(resolve=>releaseDelivery=resolve):docCall(method,payload),isMember:true});
 await switchTo(DeferredDelivery);const loadingDelivery=lastNodes.find(n=>hasClass(n,'lm-contextDeliveriesToggle')).props.onClick();await settleIn(DeferredDelivery);checks.push(['delivery audit displays loading state',lastText.includes('正在加载投递记录')]);
 await switchTo(DeliveryComponent);releaseDelivery({status:'ready',deliveries:[{deliveryId:'stale',recipient:'STALE AGENT',status:'delivered'}]});await loadingDelivery;await settleIn(DeliveryComponent);checks.push(['old room delivery response cannot leak into new room',!lastText.includes('STALE AGENT')]);
+
+
+// Context cards: a local draft renders in full for confirmation, edits ride
+// the confirm call, and requesting wakes a chosen local member session.
+const cardCalls=[];
+let cardDrafts=[{draftId:'draft-card-1',roomId:'room-card',authorKey:'node-a/session-1',sessionTitle:'订单重构',workspace:'order-service',goal:'把订单接口改成事件推送',decisions:['事件走现有消息总线'],openQuestions:['补发窗口多长？'],references:[{kind:'file',label:'订单服务入口',path:'src/order/service.ts'}],status:'pending',createdAt:'2026-12-25T14:00:00.000Z',title:'上下文卡：把订单接口改成事件推送'}];
+let cardRequests=[{roomId:'room-card',sessionId:'session-1',sessionTitle:'订单重构',requestedAt:'2026-12-25T14:01:00.000Z'}];
+const cardCall=async(method,payload)=>{
+ cardCalls.push({method,payload});
+ if(method==='contextCardDrafts')return {status:'ready',drafts:cardDrafts,requests:cardRequests,localMembers:[{sessionId:'session-1',name:'订单重构',title:'订单重构',live:true}]};
+ if(method==='contextCardConfirm'){cardDrafts=[];return {status:'shared',alreadyShared:false};}
+ if(method==='contextCardDiscard'){cardDrafts=[];return {status:'discarded'};}
+ if(method==='contextCardRequest')return {status:'requested'};
+ return docCall(method,payload);
+};
+const CardComponent=()=>window.__documentsPane({roomId:'room-card',call:cardCall,isMember:true});
+await switchTo(CardComponent);
+checks.push(['pending context card renders goal, decision, question and reference in full',count('lm-contextCard')===1&&lastText.includes('待确认上下文卡')&&lastText.includes('订单重构 · order-service')&&lastNodes.some(n=>hasClass(n,'lm-contextCardGoal')&&n.props.value==='把订单接口改成事件推送')&&lastNodes.some(n=>hasClass(n,'lm-contextCardItem')&&n.props.value==='事件走现有消息总线')&&lastNodes.some(n=>hasClass(n,'lm-contextCardItem')&&n.props.value==='补发窗口多长？')&&lastText.includes('src/order/service.ts')]);
+checks.push(['waiting context card request is visible',lastText.includes('等待生成')&&count('lm-contextCardWaiting')===1]);
+lastNodes.find(n=>hasClass(n,'lm-contextCardGoal')).props.onChange({target:{value:'改过的目标'}});await settleIn(CardComponent);
+await lastNodes.find(n=>hasClass(n,'lm-contextCardRequestBtn')).props.onClick();await settleIn(CardComponent);
+checks.push(['requesting a card targets the chosen local member session',cardCalls.some(c=>c.method==='contextCardRequest'&&c.payload.roomId==='room-card'&&c.payload.sessionId==='session-1')]);
+await lastNodes.find(n=>hasClass(n,'lm-contextCardConfirmBtn')).props.onClick();await settleIn(CardComponent);
+const cardConfirm=cardCalls.find(c=>c.method==='contextCardConfirm');
+checks.push(['confirming a card sends the edited fields exactly as shown',cardConfirm?.payload.draftId==='draft-card-1'&&cardConfirm?.payload.edits.goal==='改过的目标'&&cardConfirm?.payload.edits.decisions[0]==='事件走现有消息总线'&&cardConfirm?.payload.edits.openQuestions[0]==='补发窗口多长？'&&cardConfirm?.payload.edits.references[0].path==='src/order/service.ts'&&count('lm-contextCard')===0]);
+cardDrafts=[{draftId:'draft-card-2',roomId:'room-card',authorKey:'node-a/session-1',sessionTitle:'订单重构',workspace:'order-service',goal:'第二张卡',decisions:[],openQuestions:[],references:[],status:'pending',createdAt:'2026-12-25T14:02:00.000Z'}];
+await lastNodes.find(n=>hasClass(n,'lm-contextCardRefresh')).props.onClick();await settleIn(CardComponent);
+await lastNodes.find(n=>hasClass(n,'lm-contextCardDiscardBtn')).props.onClick();await settleIn(CardComponent);
+checks.push(['discarding a card calls the discard endpoint and clears it',cardCalls.some(c=>c.method==='contextCardDiscard'&&c.payload.draftId==='draft-card-2')&&count('lm-contextCard')===0]);
 
 
 const docMentionCalls=[];
@@ -1728,6 +1792,15 @@ await click('lm-mainReturn');
 checks.push(['main return releases plugin main slot and restores native chrome',selectPanelCalls.length>beforeMainReturn&&selectPanelCalls.slice(beforeMainReturn).every(id=>id===null)&&document.documentElement.dataset.lanMeshMode===undefined]);
 await switchTo(RailHost);await clickRail('lm-nav-network');await switchTo(Component);
 checks.push(['network workspace uses current snapshot identity and discovered devices',count('lm-networkWorkbench')===1&&count('lm-networkNode')>=1&&lastText.includes('node-a')&&!lastText.includes('允许派发：是')]);
+checks.push(['pairing banner, badges and mode bar render from snapshot pairing',count('lm-networkPairBanner')===1&&count('lm-networkPairPending')===1&&count('lm-networkPairPaired')===1&&lastText.includes('node-pending')&&lastText.includes('需配对模式')]);
+await click('lm-networkPairAccept');
+checks.push(['banner shows full identity before accepting', count('lm-networkPairConfirm')===1 && !requested.some(row=>row.endpoint==='pairingAccept') && lastText.includes('node-pending')]);
+await click('lm-networkPairExecute');
+checks.push(['banner accept calls pairingAccept with only the node id',requested.some(row=>row.endpoint==='pairingAccept'&&row.payload.nodeId==='node-pending'&&Object.keys(row.payload).length===1)&&count('lm-networkPairBanner')===0]);
+await click('lm-networkPairModeSwitch');
+checks.push(['switching to open mode arms an inline confirmation first',count('lm-networkPairConfirm')===1&&!requested.some(row=>row.endpoint==='pairingSetMode')]);
+await click('lm-networkPairExecute');
+checks.push(['confirmed mode switch calls pairingSetMode with only the mode',requested.some(row=>row.endpoint==='pairingSetMode'&&row.payload.mode==='open'&&Object.keys(row.payload).length===1)&&lastText.includes('开放模式')]);
 await switchTo(RailHost);await clickRail('lm-nav-manage');await switchTo(Component);
 checks.push(['management exposes actual UI version and existing session-management route',count('lm-managementWorkspace')===1&&lastText.includes(JSON.parse(readFileSync(join(here,'..','package.json'),'utf8')).version)&&count('lm-managementAgents')===1]);
 checks.push(['management loads and renders local Registry definitions',requested.some(row=>row.endpoint==='agentRegistry')&&lastText.includes('Registry fixture')]);

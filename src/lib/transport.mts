@@ -463,9 +463,18 @@ export async function fetchAgentsFromPeer(options: MeshRecord) {
       throw new TransportError(`peer answered ${response.status} with a non-JSON body`, 'BAD_RESPONSE');
     }
     if (!response.ok || !parsed.ok) {
+      const detail = parsed.error;
       throw new TransportError(
-        typeof parsed.error === 'string' ? parsed.error : `peer answered ${response.status}`,
-        typeof parsed.code === 'string' ? parsed.code : 'REMOTE_ERROR',
+        typeof detail === 'string'
+          ? detail
+          : typeof detail?.message === 'string'
+            ? detail.message
+            : `peer answered ${response.status}`,
+        typeof detail?.code === 'string'
+          ? detail.code
+          : typeof parsed.code === 'string'
+            ? parsed.code
+            : 'REMOTE_ERROR',
         response.status,
       );
     }
@@ -613,6 +622,11 @@ export class MeshServer {
    *   returns this node's agent rows.
    * @param {() => string} options.secret - current cluster secret ('' when open).
    * @param {() => string[]} options.trustedPeers - optional node allowlist.
+   * @param {(senderNodeId: string) => object} [options.admitPeer] - per-sender
+   *   pairing admission; returns `{secret}` to verify with or a rejection.
+   *   When present it replaces the secret/trustedPeers checks above.
+   * @param {(payload: object, remote: {address: string}) => Promise<object>} [options.onPairing] -
+   *   pairing control handler; bypasses admission, owns its own checks.
    * @param {Function} [options.onTeam] - separate opt-in authenticated Team protocol handler.
    * @param {Function} [options.onBlob] - optional raw streaming Room blob handler with optional close().
    * @param {(envelope: object) => Promise<object>} [options.onSharedDoc] - optional shared-document
@@ -721,6 +735,7 @@ export class MeshServer {
       delete node.roomBlobs;
       delete node.roomAttachmentSync;
       delete node.sharedDocs;
+      delete node.pairing;
       if (this.options.onBlob) node.roomBlobs = 1;
       // Advertised only by a node that actually serves the read-only manifest, so
       // a capability can never outlive the handler that backs it.
@@ -728,11 +743,54 @@ export class MeshServer {
       // Same rule for the shared-document channel: a peer that cannot serve the
       // route must not advertise it, or senders would think a sync succeeded.
       if (this.options.onSharedDoc) node.sharedDocs = 1;
+      // Pairing is advertised the same way: only a node that actually serves
+      // the pairing route may claim it, so an initiator never waits on an
+      // accept an older peer cannot send.
+      if (this.options.onPairing) node.pairing = 1;
       sendJson(response, 200, { ok: true, node, protocol: PROTOCOL_VERSION });
       return;
     }
     if (request.method !== 'POST') {
       sendJson(response, 405, { ok: false, error: 'method not allowed' });
+      return;
+    }
+    if (path === '/lan-mesh/v1/pairing') {
+      // Pairing control bypasses #admit by design: an unpaired device must be
+      // able to ask. The handler owns every check (target, shape, pending
+      // bounds, signatures); this layer only bounds and decodes the body.
+      if (!this.options.onPairing) {
+        sendJson(response, 404, { ok: false, error: 'PAIRING_UNSUPPORTED', code: 'PAIRING_UNSUPPORTED' });
+        return;
+      }
+      let parsed: any;
+      try {
+        const raw = await readBody(request, 16 * 1024);
+        try {
+          parsed = JSON.parse(raw);
+        } catch {
+          throw new TransportError('body must be valid JSON', 'BAD_JSON');
+        }
+      } catch (error) {
+        const failure = error instanceof TransportError ? error : new TransportError(String(error), 'BAD_BODY');
+        sendJson(response, failure.status, { ok: false, error: failure.message, code: failure.code });
+        return;
+      }
+      try {
+        const result = await this.options.onPairing(parsed, {
+          address: request.socket.remoteAddress ?? '',
+        });
+        sendJson(response, 200, { ok: true, result });
+      } catch (error: any) {
+        const failure =
+          error instanceof TransportError || (error && typeof error.code === 'string')
+            ? error
+            : new TransportError(String(error), 'PAIRING_FAILED', 500);
+        sendJson(response, failure.status ?? 500, {
+          ok: false,
+          error: failure.message,
+          code: failure.code,
+        });
+      }
       return;
     }
     if (path === '/lan-mesh/v1/shared-doc') {
@@ -757,10 +815,10 @@ export class MeshServer {
         sendJson(response, failure.status, { ok: false, error: failure.message, code: failure.code });
         return;
       }
-      const sharedGuard = this.#admit(sharedEnvelope.from.nodeId, () =>
-        verifyEnvelope(sharedEnvelope, this.options.secret()),
+      const sharedGuard = this.#admit(sharedEnvelope.from.nodeId, (secret: string) =>
+        verifyEnvelope(sharedEnvelope, secret),
       );
-      if (sharedGuard !== undefined) {
+      if (sharedGuard.status !== undefined) {
         sendJson(response, sharedGuard.status, { ok: false, error: sharedGuard.message, code: sharedGuard.code });
         return;
       }
@@ -823,8 +881,8 @@ export class MeshServer {
       return;
     }
 
-    const guard = this.#admit(envelope.from.nodeId, () => verifyEnvelope(envelope, this.options.secret()));
-    if (guard !== undefined) {
+    const guard = this.#admit(envelope.from.nodeId, (secret: string) => verifyEnvelope(envelope, secret));
+    if (guard.status !== undefined) {
       sendJson(response, guard.status, { ok: false, error: guard.message, code: guard.code });
       return;
     }
@@ -851,15 +909,27 @@ export class MeshServer {
    * @returns {{ status: number, code: string, message: string } | undefined} rejection, or undefined when admitted.
    */
   #admit(senderNodeId: string, verify: any) {
+    // With a pairing policy wired in, admission is per-sender: a paired peer
+    // verifies against its pair secret, a trusted peer against the cluster
+    // secret, and in required mode everyone else is refused outright. The
+    // policy returns the secret to verify with, or the rejection to answer.
+    if (typeof this.options.admitPeer === 'function') {
+      const decision = this.options.admitPeer(senderNodeId);
+      if (decision.status !== undefined) return decision;
+      if (decision.secret.length > 0 && !verify(decision.secret)) {
+        return { status: 401, code: 'BAD_SIGNATURE', message: 'invalid or missing signature' };
+      }
+      return decision;
+    }
     const secret = this.options.secret();
-    if (secret.length > 0 && !verify()) {
+    if (secret.length > 0 && !verify(secret)) {
       return { status: 401, code: 'BAD_SIGNATURE', message: 'invalid or missing signature' };
     }
     const trusted = this.options.trustedPeers();
     if (trusted.length > 0 && !trusted.includes(senderNodeId)) {
       return { status: 403, code: 'UNTRUSTED', message: 'sender is not in trustedPeers' };
     }
-    return undefined;
+    return { secret, via: 'open' };
   }
 
   /**
@@ -889,8 +959,8 @@ export class MeshServer {
       return;
     }
 
-    const guard = this.#admit(payload.from.nodeId, () => verifyStatePayload(payload, this.options.secret()));
-    if (guard !== undefined) {
+    const guard = this.#admit(payload.from.nodeId, (secret: string) => verifyStatePayload(payload, secret));
+    if (guard.status !== undefined) {
       sendJson(response, guard.status, {
         ok: false,
         error: { code: guard.code, message: guard.message },
@@ -911,7 +981,7 @@ export class MeshServer {
         const local = await this.options.onState({ ...payload, pull: true });
         const state = normalizeState(local?.state ?? emptyState()),
           node = this.options.describe(),
-          secret = this.options.secret();
+          secret = guard.secret;
         sendJson(response, 200, {
           ok: true,
           state,
@@ -959,8 +1029,8 @@ export class MeshServer {
       return;
     }
 
-    const guard = this.#admit(payload.from.nodeId, () => verifyStatePayload(payload, this.options.secret()));
-    if (guard !== undefined) {
+    const guard = this.#admit(payload.from.nodeId, (secret: string) => verifyStatePayload(payload, secret));
+    if (guard.status !== undefined) {
       sendJson(response, guard.status, {
         ok: false,
         error: { code: guard.code, message: guard.message },
@@ -1112,6 +1182,64 @@ export async function deliverToPeer(options: MeshRecord) {
       node: parsed.node ?? {},
       ...(envelope.kind === 'shared-doc' ? { result: parsed.result } : {}),
     };
+  } catch (error: any) {
+    if (error instanceof TransportError) throw error;
+    const cause =
+      error?.name === 'AbortError' ? 'timed out' : String(error?.cause?.code ?? error?.message ?? error);
+    throw new TransportError(`cannot reach ${options.address}:${options.port} (${cause})`, 'UNREACHABLE');
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * POST one pairing control message to a peer and decode its answer.
+ *
+ * Pairing is the one channel an unpaired device may use, so this helper
+ * carries no cluster signature: a `request` is plaintext trust-on-first-use,
+ * and `accept`/`revoke` prove themselves with the pair secret inside the
+ * payload. A refusal surfaces as a TransportError carrying the peer's code
+ * (for example PAIRING_UNSUPPORTED from an older node).
+ * @param {object} options - target and payload.
+ * @param {string} options.address - peer host.
+ * @param {number} options.port - peer HTTP port.
+ * @param {object} options.payload - normalized pairing message.
+ * @param {number} [options.timeoutMs] - request timeout.
+ * @returns {Promise<object>} the peer's result object.
+ */
+export async function postPairingToPeer(options: MeshRecord) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 8_000);
+  timeout.unref?.();
+  try {
+    const response = await fetch(`http://${options.address}:${options.port}/lan-mesh/v1/pairing`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(options.payload),
+      signal: controller.signal,
+    });
+    const text = await response.text();
+    let parsed: any;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      throw new TransportError(`peer answered ${response.status} with a non-JSON body`, 'BAD_RESPONSE');
+    }
+    if (!response.ok || !parsed.ok) {
+      const detail = parsed.error;
+      const message =
+        typeof detail === 'string'
+          ? detail
+          : typeof detail?.message === 'string'
+            ? detail.message
+            : `peer answered ${response.status}`;
+      const code =
+        (typeof detail?.code === 'string' ? detail.code : undefined) ??
+        (typeof parsed.code === 'string' ? parsed.code : undefined) ??
+        'REMOTE_ERROR';
+      throw new TransportError(message, code, response.status);
+    }
+    return parsed.result ?? {};
   } catch (error: any) {
     if (error instanceof TransportError) throw error;
     const cause =

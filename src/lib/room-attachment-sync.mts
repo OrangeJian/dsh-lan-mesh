@@ -376,6 +376,7 @@ export function createSyncHandler({
   nodeId,
   secret = '',
   trustedPeers = [],
+  admit,
   clock = Date.now,
   requestWindowMs = SYNC_WINDOW_MS,
   serve,
@@ -408,15 +409,27 @@ export function createSyncHandler({
       const sentAt = Number(payload.sentAt);
       if (!Number.isSafeInteger(sentAt) || String(sentAt) !== payload.sentAt) fail('BAD_TIME');
       if (typeof payload.nonce !== 'string' || !payload.nonce || payload.nonce.length > 128) fail('BAD_NONCE');
-      const key = value(secret);
+      // Pairing admission, when wired in, decides per sender (see the blob
+      // handler): the admitted secret verifies the request and signs the
+      // response, so a paired peer's manifest is bound to the pair secret.
+      let key: any;
+      let untrusted = false;
+      if (typeof admit === 'function') {
+        const decision = admit(fromNodeId);
+        if (decision.status !== undefined) fail(decision.code, decision.status);
+        key = decision.secret;
+      } else {
+        key = value(secret);
+        const trusted = value(trustedPeers);
+        untrusted = !Array.isArray(trusted) || (trusted.length > 0 && !trusted.includes(fromNodeId));
+      }
       if (typeof key !== 'string') fail('BAD_POLICY', 503);
       if (key && !verify(syncRequestInput(payload), key, payload.sig)) fail('BAD_SIGNATURE', 401);
+      if (untrusted) fail('UNTRUSTED', 403);
       if (!key && !warned) {
         warned = true;
         warn('WARNING: lan-mesh is open (no clusterSecret) — attachment history sync is unauthenticated');
       }
-      const trusted = value(trustedPeers);
-      if (!Array.isArray(trusted) || (trusted.length && !trusted.includes(fromNodeId))) fail('UNTRUSTED', 403);
       const now = clock();
       if (Math.abs(now - sentAt) > requestWindowMs) fail('EXPIRED', 401);
       // Replay state is in-memory and therefore per-process. Requests are time

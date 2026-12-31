@@ -16,6 +16,7 @@ const canonical = (value: any) =>
 const statuses = new Set(['prepared', 'delivered', 'failed', 'unknown']);
 /** Single writer instance per path. record before dispatch; mark afterward. */
 export class ContextDeliveryStore {
+  #projects?: import('./project-store.mjs').ProjectStore;
   #path;
   #tail = Promise.resolve();
   #io;
@@ -23,8 +24,9 @@ export class ContextDeliveryStore {
   #maxBytes;
   constructor(
     path: string,
-    { io = fs, maxRecords = MAX_CONTEXT_DELIVERIES, maxBytes = MAX_CONTEXT_LEDGER_BYTES }: MeshRecord = {},
+    { projects, io = fs, maxRecords = MAX_CONTEXT_DELIVERIES, maxBytes = MAX_CONTEXT_LEDGER_BYTES }: MeshRecord = {},
   ) {
+    this.#projects = projects;
     this.#path = path;
     this.#io = io;
     this.#maxRecords = Math.min(maxRecords, MAX_CONTEXT_DELIVERIES);
@@ -75,9 +77,12 @@ export class ContextDeliveryStore {
       const value = JSON.parse(raw);
       if (value.version !== 1) throw new Error('Invalid context ledger');
       this.#validate(value.deliveries);
-      return value.deliveries;
+      return this.#projects?.sync('deliveries', { deliveries: value.deliveries }, true).deliveries ?? value.deliveries;
     } catch (error: any) {
-      if (error.code === 'ENOENT') return [];
+      if (error.code === 'ENOENT') {
+        this.#projects?.sync('deliveries', { deliveries: [] });
+        return [];
+      }
       throw error;
     }
   }
@@ -95,6 +100,7 @@ export class ContextDeliveryStore {
       await handle.close();
       handle = null;
       await this.#io.rename(temp, this.#path);
+      this.#projects?.sync('deliveries', { deliveries: rows });
     } finally {
       if (handle) await handle.close().catch(() => {});
       await this.#io.unlink(temp).catch((error: any) => {

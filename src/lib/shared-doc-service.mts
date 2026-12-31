@@ -23,7 +23,7 @@ const fail = (message: any, code = 'DOC_COMMAND_INVALID') => {
 
 /** Host-bound operations route to the canonical Room Leader. Replicas never mint revisions. */
 export async function openSharedDocuments({ dir, node, rooms }: MeshRecord) {
-  const store = await SharedDocStore.open(join(dir, 'shared-docs'));
+  const store = await SharedDocStore.open(join(dir, 'shared-docs'), node.projects);
   validateSharedDocReplica(store.state());
   const roomInfo = (id: string) => {
     const room = rooms()[id];
@@ -314,7 +314,7 @@ export async function openSharedDocuments({ dir, node, rooms }: MeshRecord) {
     };
     const promise = operation().then((result: any) => {
       const body = { requestId: envelope.id, to: actor.nodeId, from: node.nodeId, ...result };
-      return { body, sig: signature(body, node.config.clusterSecret ?? '') };
+      return { body, sig: signature(body, node.secretForPeer?.(actor.nodeId) ?? node.config.clusterSecret ?? '') };
     });
     received.set(key, { fingerprint, promise, expires: Date.now() + 240000 });
     return promise;
@@ -327,12 +327,15 @@ export async function openSharedDocuments({ dir, node, rooms }: MeshRecord) {
     roomId: string,
     replicaAck = false,
   ) => {
+    // Required pairing mode: documents never leave for an unpaired device.
+    if (node.canTalkTo?.(peer.nodeId) === false)
+      fail('device is not paired', 'UNPAIRED');
     await node.verifyPeer?.(peer);
     const id = randomUUID();
     const result = await deliverToPeer({
       address: peer.address,
       port: peer.httpPort,
-      secret: node.config.clusterSecret ?? '',
+      secret: node.secretForPeer?.(peer.nodeId) ?? node.config.clusterSecret ?? '',
       envelope: {
         id,
         kind: 'shared-doc',
@@ -356,7 +359,7 @@ export async function openSharedDocuments({ dir, node, rooms }: MeshRecord) {
       reply.body.roomId !== roomId
     )
       fail('Invalid document response');
-    const expected = signature(reply.body, node.config.clusterSecret ?? ''),
+    const expected = signature(reply.body, node.secretForPeer?.(peer.nodeId) ?? node.config.clusterSecret ?? ''),
       given = reply.sig;
     if (
       typeof given !== 'string' ||

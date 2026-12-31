@@ -38,12 +38,14 @@ window.__ModuleLoader__.load({
         let DshInput;
         let DshToast;
         let DshTabs;
+        let DshModal;
         try {
             const primitives = require('@deepseek-ai/dsh-client-ui-primitives');
             DshButton = primitives.Button;
             DshInput = primitives.Input;
             DshToast = primitives.Toast;
             DshTabs = primitives.SegmentedTabs;
+            DshModal = primitives.Modal;
         }
         catch (error) {
             // Not available — stick with our custom-styled elements.
@@ -77,8 +79,16 @@ window.__ModuleLoader__.load({
             refresh: '刷新',
             unread: '未读',
             port: '端口',
-            secured: '需要口令',
-            open: '开放',
+            secured: '已启用口令',
+            open: '开放模式：同网段设备可投递',
+            openHint: '未设置共享密钥（clusterSecret）。可信局域网外请先设置密钥再协作。',
+            securedHint: '已配对设备使用配对密钥，其他设备需符合白名单设置并使用共享口令。',
+            pairingRequired: '需配对',
+            pairingPairedCount: '已配对',
+            pairingPendingCount: '待确认',
+            pairingDevicesUnit: '台',
+            pairingRequiredHint: '仅接受已配对设备或白名单内设备的投递。在网络总览中管理配对。',
+            pairingPendingHint: '有设备请求与本机配对，到网络总览确认。',
             from: '来自',
             to: '发给',
             error: '出错了',
@@ -324,6 +334,30 @@ window.__ModuleLoader__.load({
             docArchived: '已归档',
             docArchive: '归档',
             docSource: '来源',
+            // context cards (local draft, human-confirmed sharing)
+            contextCardTitle: '待确认上下文卡',
+            contextCardHint: '本地会话整理的草稿只存在本机；你确认后才会作为共享文档发到房间，并公告固定版本。',
+            contextCardEmpty: '没有待确认的上下文卡。',
+            contextCardRequest: '请求生成上下文卡',
+            contextCardRequesting: '请求中…',
+            contextCardRequested: '已请求，等待该会话整理草稿…',
+            contextCardWaiting: '等待生成',
+            contextCardPickSession: '选择本机已加入房间的会话',
+            contextCardNoLocal: '本机还没有会话加入这个房间，先在成员页拉一个进来。',
+            contextCardGoal: '目标',
+            contextCardDecisions: '已确认决策',
+            contextCardQuestions: '待澄清问题',
+            contextCardReferences: '引用',
+            contextCardAddItem: '添加一条',
+            contextCardRemoveItem: '移除',
+            contextCardConfirm: '确认分享到房间',
+            contextCardConfirming: '分享中…',
+            contextCardShared: '上下文卡已分享到房间',
+            contextCardDiscard: '丢弃草稿',
+            contextCardDiscarded: '草稿已丢弃',
+            contextCardFrom: '来自本地会话',
+            contextCardPendingBadge: '待确认卡',
+            contextCardRefresh: '刷新草稿',
         };
         const COPY_EN = {
             title: 'LAN Mesh',
@@ -344,8 +378,16 @@ window.__ModuleLoader__.load({
             refresh: 'Refresh',
             unread: 'unread',
             port: 'port',
-            secured: 'secret required',
-            open: 'open',
+            secured: 'Passcode on',
+            open: 'Open mode: any device on this network can deliver',
+            openHint: 'No shared secret (clusterSecret) is set. Set one before collaborating outside a trusted LAN.',
+            securedHint: 'Unpaired devices must meet allowlist rules and use the shared secret.',
+            pairingRequired: 'Pairing required',
+            pairingPairedCount: 'paired',
+            pairingPendingCount: 'awaiting confirmation',
+            pairingDevicesUnit: 'device(s)',
+            pairingRequiredHint: 'Only paired or allowlisted devices can deliver. Manage pairing in Network overview.',
+            pairingPendingHint: 'A device asked to pair with this one; confirm it in the network overview.',
             from: 'from',
             to: 'to',
             error: 'Failed',
@@ -529,6 +571,42 @@ window.__ModuleLoader__.load({
                 time: 'seconds since observation',
                 stale: 'Historical snapshot; current state unverified',
                 permissions: 'Peer visibility, session presence and dispatch permission are separate facts.',
+                pairPaired: 'Paired',
+                pairPendingIn: 'Awaiting your confirmation',
+                pairPendingOut: 'Awaiting their confirmation',
+                pairUnpaired: 'Not paired',
+                pairTrusted: 'Trusted',
+                pairBannerTitle: 'A device asked to pair with this one. It can deliver only after you confirm:',
+                pairAccept: 'Accept pairing',
+                pairReject: 'Reject',
+                pairReview: 'Review',
+                pairModeLabel: 'Device pairing mode',
+                pairModeRequired: 'Pairing required',
+                allowlistRule: 'Unpaired devices must be on the allowlist',
+                secretAlso: ' and use the shared secret',
+                pairedOnly: 'Only paired devices can deliver',
+                secretOnly: 'Unpaired devices need the shared secret',
+                openDelivery: 'Any device on the subnet can deliver',
+                pairModeOpenShort: 'Open mode',
+                pairPairedCount: 'Paired',
+                pairDevicesUnit: 'device(s)',
+                pairSwitchOpen: 'Switch to open mode',
+                pairSwitchRequired: 'Switch to pairing-required',
+                pairSwitchOpenHint: 'Pairing becomes optional. The allowlist and shared secret still apply. Without either, any device on the subnet can deliver. Continue?',
+                pairSwitchRequiredHint: 'In pairing-required mode, unpaired devices outside the trust list are refused. Paired devices keep working. Switch anyway?',
+                pairStatusLabel: 'Pairing',
+                pairRequest: 'Request pairing',
+                pairRevoke: 'Remove pairing',
+                pairCancelRequest: 'Cancel request',
+                pairWaitingHint: 'Pairing request sent; waiting for the other person to confirm in their network overview.',
+                pairTrustedHint: 'This device is in the trustedPeers list and can deliver already; pairing additionally binds it to a device secret.',
+                pairRequestHint: 'Request pairing with this device? Pair for the first time on a trusted network: the pair secret is sent in plaintext once, and delivery starts only after they confirm.',
+                pairAcceptHint: 'Check the node ID with the other person. Pairing allows this device to deliver messages. Continue?',
+                pairRejectHint: 'Reject or cancel the pairing request with this device?',
+                pairRevokeHint: 'Remove pairing? Open mode or the allowlist may still allow delivery.',
+                pairConfirm: 'Confirm',
+                pairCancel: 'Cancel',
+                pairWorking: 'Working…',
             },
             managementLabels: {
                 report: 'Local workspace reclamation',
@@ -584,6 +662,11 @@ window.__ModuleLoader__.load({
                 join: 'Join',
                 joining: 'Joining…',
                 hint: 'Check the leader device and Room ID for namesake projects. Existing room authorization still applies.',
+                emptySteps: [
+                    'Open DSH on the other machine and enable this plugin.',
+                    'Put both machines on the same LAN (same subnet).',
+                    'Once they create a project, reopen Discover projects from the sidebar.',
+                ],
             },
             noAgentsRail: 'No agent yet',
             sessionUnavailable: 'Could not open that session',
@@ -654,6 +737,30 @@ window.__ModuleLoader__.load({
             docArchived: 'Archived',
             docArchive: 'Archive',
             docSource: 'Source',
+            // context cards (local draft, human-confirmed sharing)
+            contextCardTitle: 'Context cards awaiting confirmation',
+            contextCardHint: 'Drafts from local sessions stay on this machine; only your confirmation shares one as a room document pinned by an announcement.',
+            contextCardEmpty: 'No context cards awaiting confirmation.',
+            contextCardRequest: 'Request a context card',
+            contextCardRequesting: 'Requesting…',
+            contextCardRequested: 'Requested; waiting for that session to draft its card…',
+            contextCardWaiting: 'Waiting',
+            contextCardPickSession: 'Pick a local session in this room',
+            contextCardNoLocal: 'No local session has joined this room yet; pull one in from the members tab first.',
+            contextCardGoal: 'Goal',
+            contextCardDecisions: 'Confirmed decisions',
+            contextCardQuestions: 'Open questions',
+            contextCardReferences: 'References',
+            contextCardAddItem: 'Add one',
+            contextCardRemoveItem: 'Remove',
+            contextCardConfirm: 'Confirm and share to room',
+            contextCardConfirming: 'Sharing…',
+            contextCardShared: 'Context card shared to the room',
+            contextCardDiscard: 'Discard draft',
+            contextCardDiscarded: 'Draft discarded',
+            contextCardFrom: 'From local session',
+            contextCardPendingBadge: 'cards pending',
+            contextCardRefresh: 'Refresh drafts',
         };
         /**
          * Resolves against the live document language on every read, so a panel that
@@ -764,7 +871,7 @@ function workCenterView(rooms, projects, nodeId) {
     /* @ux-shell:center-model:end */
         /* @ux-shell:center:start */
 // Generated from src/ui/shell/work-center.mts by scripts/build-typescript.mjs
-function WorkCenter({ h, React, model, todo, stale, refreshing, onRefresh, onGo, onOpen, onCreate, teamAvailable, readiness: check, self, version, }) {
+function WorkCenter({ h, React, model, todo, stale, refreshing, onRefresh, onGo, onOpen, onCreate, teamAvailable, readiness: check, pendingCards = 0, self, version, }) {
     const [filter, setFilter] = React.useState('全部');
     const [query, setQuery] = React.useState('');
     const [launch, setLaunch] = React.useState(false);
@@ -800,27 +907,38 @@ function WorkCenter({ h, React, model, todo, stale, refreshing, onRefresh, onGo,
             : null)), button(jump, () => onOpen(r.roomId, r), 'lm-workJump'));
     }
     const firstRun = !todo && !stale && !model.active.length && !model.work.length && !count;
+    const paired = check?.paired ?? 0;
+    const pending = check?.pairingPending ?? 0;
+    const access = !check ? '正在读取设备状态' : check.pairing
+        ? check.trusted ? '允许已配对和白名单内的设备' : '仅允许已配对设备'
+        : check.trusted ? '未配对设备受白名单限制' : check.signed ? '未配对设备需共享口令' : '同网段设备可直接投递';
+    const needsPairing = check?.pairing && !paired && !check.trusted;
+    const nextSteps = [
+        pending && pending + ' 个配对请求',
+        pendingCards && pendingCards + ' 张摘要待确认',
+        count && count + ' 项任务待办',
+    ].filter(Boolean).join(' · ');
     const openTasks = model.work.filter((r) => !['done', 'accepted'].includes(r.status));
-    return h('section', { className: 'lm-workCenter lm-workspacePage' }, h('header', null, h('div', null, h('h1', null, todo ? '我的待办' : '工作台'), h('p', { 'aria-live': 'polite' }, firstRun ? '可以先在本机创建项目，也可以连接另一台设备。' : stale ? '当前为上次成功读取的记录' : count ? '有 ' + count + ' 项工作需要你处理' : '当前范围内没有待办')), h('div', { className: 'lm-workButtons' }, button(refreshing ? '刷新中…' : '刷新', onRefresh), todo
+    return h('section', { className: 'lm-workCenter lm-workspacePage' }, h('header', null, h('div', null, h('h1', null, todo ? '我的待办' : '工作台'), h('p', { 'aria-live': 'polite' }, stale ? '当前为上次成功读取的记录' : nextSteps || (firstRun
+        ? '先在本机整理项目，再邀请其他设备一起协作。' : '查看项目进展和离开期间的动态。'))), h('div', { className: 'lm-workButtons' }, !todo && (!firstRun || nextSteps) ? button('回来汇总', () => onGo('digest')) : null, button(refreshing ? '刷新中…' : '刷新', onRefresh), todo
         ? button('返回工作台', () => onGo('home'))
-        : firstRun ? button('新建项目', onCreate, 'lm-workStart') : button(launch ? '取消' : '＋ 发起任务', () => setLaunch(!launch), 'lm-workStart'))), firstRun ? h('div', { className: 'lm-welcome' }, h('section', { className: 'lm-local' }, h('small', null, '本机设备'), h('h2', null, self?.name || '本机'), h('code', null, self?.nodeId || '正在读取节点信息'), h('p', null, check ? (check.signed ? '已启用消息签名' : '未启用消息签名') : '正在读取签名状态'), button('管理与诊断', () => onGo('manage'))), h('section', null, h('small', null, '跨设备协作'), h('h2', null, check?.pairing ? '等待配对' : check ? '已发现 ' + check.discovered + ' 台设备' : '正在检查网络'), check?.pairing ? h('ol', null, h('li', null, '让两台设备连接同一局域网，交换节点 ID。'), h('li', null, '两端重启 mesh-web.command，分别填入对方的节点 ID 和相同的共享密钥。'), h('li', null, '在网络总览确认设备，再互发一条测试消息。'))
-        : h('p', null, '在网络总览中查看其他设备，确认双方的连接状态。'), button('打开网络总览', () => onGo('network'))))
-        : null, firstRun ? h('section', { className: 'lm-firstProject' }, h('h2', null, '开始第一次协作'), h('p', null, '创建项目，在成员页邀请本机会话，再分配第一项任务。已有团队项目时，可以直接查找并加入。'), button('项目列表', () => onGo('rooms'))) : null, !todo && check
+        : firstRun ? button('新建项目', onCreate, 'lm-workStart') : button(launch ? '取消' : '＋ 发起任务', () => setLaunch(!launch), 'lm-workStart'))), firstRun ? h('div', { className: 'lm-welcome' }, h('section', { className: 'lm-local' }, h('small', null, '本机设备'), h('h2', null, self?.selfName || self?.name || '本机'), h('code', null, self?.nodeId || '正在读取节点信息'), h('p', null, access), button('管理与诊断', () => onGo('manage'))), h('section', null, h('small', null, '跨设备协作'), h('h2', null, pending ? pending + ' 台设备等待确认' : paired ? '已配对 ' + paired + ' 台设备'
+        : check ? '已发现 ' + check.discovered + ' 台设备' : '正在检查网络'), h('p', null, pending ? '请先与对方核对设备名称和节点 ID，再确认配对。'
+        : needsPairing ? '两端在同一局域网打开插件。在网络总览选择设备并发起配对，另一端核对身份后接受。'
+            : '在网络总览中选择设备，核对连接状态，再互发一条测试消息。'), button('打开网络总览', () => onGo('network'))))
+        : null, firstRun ? h('section', { className: 'lm-firstProject' }, h('h2', null, '开始第一次协作'), h('ol', { className: 'lm-getStarted' }, h('li', null, h('strong', null, '新建项目'), h('p', null, '写下目标，或加入已有项目。')), h('li', null, h('strong', null, '选本机 Agent'), h('p', null, '在成员页添加会话，在对话中 @ 它。')), h('li', null, h('strong', null, '分享结论'), h('p', null, '点「整理上下文」，核对摘要后再分享。'))), button('项目列表', () => onGo('rooms'))) : null, !todo && check
         ? h('details', { className: 'lm-workBox lm-preflight' }, h('summary', null, '双机自检 · ', stale
             ? '连接中断，以下为上次记录'
-            : check.discovered + ' 台已发现 · ' + check.matched + ' 台在本机白名单', check.receipts !== 'sqlite' ? ' · 已读存储异常' : '', !check.signed ? ' · 消息未签名' : ''), h('p', null, '插件 ' + version + ' · 本机 ', h('code', null, self?.nodeId), ' · HTTP ' + self?.port + ' · UDP ' + self?.discoveryPort), check.configuredPort && check.configuredPort !== self?.port
+            : check.discovered + ' 台已发现 · ' + paired + ' 台已配对 · ' + check.matched + ' 台在本机白名单', check.receipts !== 'sqlite' ? ' · 已读存储异常' : '', !check.signed && !check.pairing && !check.trusted ? ' · 未配对设备无需口令' : ''), h('p', null, '插件 ' + version + ' · 本机 ', h('code', null, self?.nodeId), ' · HTTP ' + self?.port + ' · UDP ' + self?.discoveryPort), check.configuredPort && check.configuredPort !== self?.port
             ? h('p', { role: 'alert' }, '配置端口 ' + check.configuredPort + ' 未生效。请按实际 HTTP 端口检查静态地址。')
             : null, h('p', null, !check.discovered
             ? '未发现设备。检查同一局域网、UDP 端口和防火墙，广播受限时配置静态地址。'
-            : '发现设备不代表双向可达，请互发一条测试消息。'), h('p', null, check.signed ? '本机已配置签名。请核对双方密钥一致。' : '请先设置双方共享密钥，再发送协作内容。', check.pairing
-            ? '等待配对。重启验收脚本并输入对方节点 ID。'
-            : check.trusted
-                ? '白名单共 ' + check.trusted + ' 台，请确认对方也已添加本机。'
-                : '尚未限制来源节点，请配置白名单。'), h('p', null, check.receipts === 'sqlite'
+            : '发现设备不代表双向可达，请互发一条测试消息。'), h('p', null, access + '。已配对设备使用各自的配对密钥。', check.signed ? '其他获准设备需使用相同的共享口令。' : '', check.trusted ? '白名单共 ' + check.trusted + ' 台。' : '', needsPairing ? '可在网络总览中发起配对。' : ''), h('p', null, check.receipts === 'sqlite'
             ? 'SQLite 已读记录已加载'
             : check.receipts === 'log'
                 ? 'SQLite 不可用。人类已读使用日志，Agent 已读仅保存在内存。'
-                : 'SQLite 写入出现异常。请检查磁盘空间和权限后重启。', ' · 历史窗口外未读 ' + check.olderUnread + ' 条'), h('p', null, teamAvailable
+                : 'SQLite 写入出现异常。请检查磁盘空间和权限后重启。', check.projectMessages === 'sqlite' ? ' · 项目聊天使用 SQLite'
+            : check.projectMessages === 'degraded' ? ' · 项目聊天已回退到日志' : ' · 项目聊天使用日志', check.projects?.mode === 'sqlite' ? ' · 项目与文档使用 SQLite' : ' · 项目库未就绪', check.projects?.pending >= 0 ? ' · 待补发 ' + check.projects.pending + ' 条' : ' · 离线队列不可用', ' · 历史窗口外未读 ' + check.olderUnread + ' 条'), h('p', null, teamAvailable
             ? 'Team 已启动 · 本机授权 ' + check.grants + ' 条。派单前核对房间和执行会话。'
             : check.teamEnabled
                 ? 'Team 未就绪，请检查签名、白名单与启动日志。'
@@ -836,6 +954,8 @@ function WorkCenter({ h, React, model, todo, stale, refreshing, onRefresh, onGo,
             ['未完成任务', openTasks.length],
             ['已加入项目', model.active.length],
         ].map(([label, n]) => h('div', { key: label }, h('small', null, label), h('strong', null, n))))
+        : null, todo
+        ? h('p', { className: 'lm-workHint' }, '待办跨所有房间汇总需要你处理的事项（审批、验收、分配）；收件箱看的是消息和未读，两边互不替代。')
         : null, firstRun ? null : h('section', { className: 'lm-workBox' }, todo
         ? h('div', null, h('input', {
             className: 'lm-input',
@@ -867,6 +987,365 @@ function WorkCenter({ h, React, model, todo, stale, refreshing, onRefresh, onGo,
         : null));
 }
     /* @ux-shell:center:end */
+        /* @ux-shell:digest-model:start */
+// Generated from src/ui/models/away-digest.mts by scripts/build-typescript.mjs
+const timeOf = (value) => {
+    const parsed = typeof value === 'number' ? value : Date.parse(String(value ?? ''));
+    return Number.isFinite(parsed) ? parsed : 0;
+};
+const clip = (text, limit = 90) => {
+    const flat = String(text ?? '').replace(/\s+/g, ' ').trim();
+    return flat.length > limit ? flat.slice(0, limit) + '…' : flat;
+};
+function awayDigestView(input = {}) {
+    const since = timeOf(input.since);
+    const rooms = Array.isArray(input.rooms) ? input.rooms : [];
+    const roomName = new Map(rooms.map((room) => [room.id, room.name || room.id]));
+    const work = Array.isArray(input.work) ? input.work : [];
+    const todos = Array.isArray(input.todos) ? input.todos : [];
+    const messages = Array.isArray(input.messages) ? input.messages : [];
+    const pendingByRoom = input.contextPending !== null && typeof input.contextPending === 'object' ? input.contextPending : {};
+    const draftsByRoom = input.draftsByRoom !== null && typeof input.draftsByRoom === 'object' ? input.draftsByRoom : {};
+    const documentsByRoom = input.documentsByRoom !== null && typeof input.documentsByRoom === 'object' ? input.documentsByRoom : {};
+    const pairing = input.pairing ?? {};
+    const selfNodeId = String(input.selfNodeId ?? '');
+    const action = [];
+    const info = [];
+    // Pairing requests wait for this person to confirm the other device.
+    const pendingIn = Array.isArray(pairing.pendingIn) ? pairing.pendingIn : [];
+    for (const row of pendingIn) {
+        action.push({
+            key: 'pairing:' + String(row.nodeId ?? ''),
+            kind: 'pairing',
+            title: `设备「${row.name || row.nodeId || '未知设备'}」请求与本机配对`,
+            detail: '请与对方核对设备名称和节点 ID，再决定是否接受。',
+            roomId: '',
+            roomName: '',
+            time: timeOf(row.requestedAt ?? row.at),
+            target: { view: 'network' },
+            jump: '去确认配对',
+        });
+    }
+    // Context-card drafts: only this person can confirm one into the room.
+    // Draft detail rows (fetched per room) name the submitting session; the
+    // snapshot count alone still produces one grouped item per room.
+    for (const room of rooms) {
+        const drafts = Array.isArray(draftsByRoom[room.id]) ? draftsByRoom[room.id] : [];
+        const pending = drafts.filter((draft) => draft.status === 'pending');
+        if (pending.length) {
+            for (const draft of pending) {
+                action.push({
+                    key: 'card:' + String(draft.draftId ?? ''),
+                    kind: 'context-card',
+                    title: `待确认上下文卡：${clip(draft.goal, 60) || '（无目标摘要）'}`,
+                    detail: `来自本地会话「${draft.sessionTitle || '未命名会话'}」` +
+                        (draft.workspace ? ` · ${draft.workspace}` : '') +
+                        '，确认后才会作为共享文档发到房间。',
+                    roomId: room.id,
+                    roomName: roomName.get(room.id) ?? room.id,
+                    time: timeOf(draft.createdAt),
+                    target: { tab: 'docs', draftId: draft.draftId },
+                    jump: '去确认',
+                });
+            }
+        }
+        else {
+            const count = Number(pendingByRoom[room.id] ?? 0);
+            if (count > 0) {
+                action.push({
+                    key: 'card-count:' + room.id,
+                    kind: 'context-card',
+                    title: `${count} 张上下文卡待你确认`,
+                    detail: '本地会话整理的草稿只存在本机，你确认后才会发到房间。',
+                    roomId: room.id,
+                    roomName: roomName.get(room.id) ?? room.id,
+                    time: 0,
+                    target: { tab: 'docs', draftId: '*' },
+                    jump: '去确认',
+                });
+            }
+        }
+    }
+    // Tasks waiting on me, from the work-center projection (approval, review,
+    // assignment, my own open work, blocked items I own).
+    const todoKeys = new Set();
+    for (const row of todos) {
+        todoKeys.add(row.key);
+        action.push({
+            key: 'task-action:' + row.key,
+            kind: 'task-action',
+            title: row.title,
+            detail: (row.actions ?? []).join('、') + (row.reason ? ` · ${row.reason}` : ''),
+            roomId: row.roomId,
+            roomName: row.roomName,
+            time: row.time ?? 0,
+            target: { team: row.team === true, id: row.id },
+            jump: '去处理',
+        });
+    }
+    // Shared documents: conflicts need a human resolution; plain updates inside
+    // the away window are awareness. Context-card documents are named as such
+    // so a card somebody shared while I was gone reads as one.
+    for (const room of rooms) {
+        const documents = Array.isArray(documentsByRoom[room.id]) ? documentsByRoom[room.id] : [];
+        for (const doc of documents) {
+            if (doc.archived === true)
+                continue;
+            const conflicts = Number(doc.conflictCount ?? 0);
+            const updated = timeOf(doc.updatedAt);
+            if (conflicts > 0) {
+                action.push({
+                    key: 'doc-conflict:' + String(doc.documentId ?? ''),
+                    kind: 'doc-conflict',
+                    title: `文档「${clip(doc.title, 60)}」有 ${conflicts} 处冲突待确认`,
+                    detail: '冲突只能由人确认合并，确认前房间里仍是旧版本。',
+                    roomId: room.id,
+                    roomName: roomName.get(room.id) ?? room.id,
+                    time: updated,
+                    target: { tab: 'docs', documentId: doc.documentId },
+                    jump: '去处理冲突',
+                });
+            }
+            else if (updated > since) {
+                const isCard = String(doc.title ?? '').startsWith('上下文卡');
+                info.push({
+                    key: 'doc:' + String(doc.documentId ?? ''),
+                    kind: 'document',
+                    title: `${isCard ? '新上下文卡' : '共享文档更新'}：「${clip(doc.title, 60)}」`,
+                    detail: doc.authorName ? `由 ${doc.authorName} 更新` : '',
+                    roomId: room.id,
+                    roomName: roomName.get(room.id) ?? room.id,
+                    time: updated,
+                    target: { tab: 'docs', documentId: doc.documentId },
+                    jump: '打开文档',
+                });
+            }
+        }
+    }
+    // Task changes inside the away window that are not already action items:
+    // progress, completion, or a block I do not own.
+    for (const row of work) {
+        if (todoKeys.has(row.key))
+            continue;
+        if (!(row.time > since))
+            continue;
+        info.push({
+            key: 'task-change:' + row.key,
+            kind: 'task-change',
+            title: row.title,
+            detail: `状态：${row.label}` + (row.owner && row.owner !== '未指定' ? ` · ${row.owner}` : ''),
+            roomId: row.roomId,
+            roomName: row.roomName,
+            time: row.time,
+            target: { team: row.team === true, id: row.id },
+            jump: '查看任务',
+        });
+    }
+    // Unread room messages inside the window, grouped per room so a busy room
+    // is one line, not forty. Attachments ride along in the same line.
+    const byRoom = new Map();
+    for (const message of messages) {
+        if (message.read === true)
+            continue;
+        if (message.from?.nodeId === selfNodeId && (message.from?.sessionId === 'human' || !message.from?.sessionId))
+            continue;
+        const at = timeOf(message.at ?? message.receivedAt ?? message.sentAt);
+        if (!(at > since))
+            continue;
+        const roomId = typeof message.room === 'string' ? message.room : '';
+        const bucket = byRoom.get(roomId) ?? { count: 0, attachments: [], latest: 0, sample: '' };
+        bucket.count += 1;
+        for (const ref of Array.isArray(message.attachments) ? message.attachments : [])
+            if (ref?.name)
+                bucket.attachments.push(String(ref.name));
+        if (at >= bucket.latest) {
+            bucket.latest = at;
+            bucket.sample = clip(message.text, 70);
+        }
+        byRoom.set(roomId, bucket);
+    }
+    for (const [roomId, bucket] of byRoom) {
+        const files = bucket.attachments.length
+            ? ` · 附件 ${bucket.attachments.length} 个（${bucket.attachments.slice(0, 3).join('、')}${bucket.attachments.length > 3 ? '…' : ''}）`
+            : '';
+        info.push({
+            key: 'inbox:' + (roomId || 'direct'),
+            kind: 'inbox',
+            title: roomId ? `${bucket.count} 条未读消息` : `${bucket.count} 条未读直达消息`,
+            detail: (bucket.sample ? `最新：「${bucket.sample}」` : '') + files,
+            roomId,
+            roomName: roomId ? (roomName.get(roomId) ?? roomId) : '',
+            time: bucket.latest,
+            target: roomId ? { tab: 'chat' } : { view: 'inbox' },
+            jump: roomId ? '打开房间' : '打开收件箱',
+        });
+    }
+    const byTime = (a, b) => b.time - a.time || a.key.localeCompare(b.key);
+    action.sort(byTime);
+    info.sort(byTime);
+    return {
+        action,
+        info,
+        since,
+        counts: { action: action.length, info: info.length },
+        empty: action.length === 0 && info.length === 0,
+    };
+}
+    /* @ux-shell:digest-model:end */
+        /* @ux-shell:digest:start */
+// Generated from src/ui/shell/away-digest.mts by scripts/build-typescript.mjs
+// A slow project must not fan out an unbounded number of requests.
+// Keep cached documents visible, but never advance the cursor on partial data.
+const loadDigestRooms = async (rooms, pending, call, live = () => true) => {
+    const documentsByRoom = {};
+    const draftsByRoom = {};
+    const missing = [];
+    let index = 0;
+    const worker = async () => {
+        while (live() && index < rooms.length) {
+            const room = rooms[index++];
+            const read = async (method, field, output, label) => {
+                try {
+                    const value = await call(method, { roomId: room.id });
+                    if (Array.isArray(value?.[field]))
+                        output[room.id] = value[field];
+                    if (value?.status === 'ready' && !value.offline && output[room.id])
+                        return;
+                }
+                catch {
+                    // Keep other projects available even when a leader is offline.
+                }
+                missing.push((room.name || room.id) + ' · ' + label);
+            };
+            await read('documents', 'documents', documentsByRoom, '共享文档');
+            if (live() && Number(pending[room.id]) > 0)
+                await read('contextCardDrafts', 'drafts', draftsByRoom, '上下文卡');
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, rooms.length) }, worker));
+    return { documentsByRoom, draftsByRoom, missing };
+};
+/**
+ * Away digest pane: what happened while the person was gone, grouped into
+ * "needs me" and "for awareness". Snapshot data covers tasks, unread
+ * messages, pairing and pending-card counts; shared documents and card
+ * drafts are fetched per room on open through the existing panel endpoints,
+ * so the digest never invents a second source of truth.
+ */
+function AwayDigest(props) {
+    const { h, React } = props;
+    const rooms = Array.isArray(props.rooms) ? props.rooms : [];
+    const scope = 'dsh.lanmesh.digest.lastSeen.' + props.selfNodeId;
+    const [fetched, setFetched] = React.useState({
+        key: '', documentsByRoom: {}, draftsByRoom: {}, missing: [], startedAt: 0,
+    });
+    const [generation, setGeneration] = React.useState(0);
+    const [storageError, setStorageError] = React.useState(false);
+    const [seenAt, setSeenAt] = React.useState(() => {
+        try {
+            const stored = Number(localStorage.getItem(scope));
+            if (Number.isFinite(stored) && stored > 0 && stored <= Date.now())
+                return stored;
+        }
+        catch {
+            // A private browser can still show this visit.
+        }
+        return Date.now() - 24 * 3600 * 1000;
+    });
+    // Snapshot timestamps change every four seconds. Depend on membership and
+    // pending counts instead. A manual refresh always fetches new details.
+    const key = JSON.stringify([scope, generation, rooms.map(r => [r.id, props.contextPending?.[r.id] ?? 0])]);
+    React.useEffect(() => {
+        let live = true;
+        const startedAt = Date.now();
+        loadDigestRooms(rooms, props.contextPending ?? {}, props.call, () => live).then(result => {
+            if (live)
+                setFetched({ key, startedAt, ...result });
+        });
+        return () => { live = false; };
+    }, [key, props.call]);
+    const loading = key !== fetched.key;
+    const partial = !loading && fetched.missing.length > 0;
+    const blocked = loading || partial || props.stale || props.refreshing;
+    const refresh = async () => {
+        await props.onRefresh();
+        setGeneration((n) => n + 1);
+    };
+    const model = props.digestView({
+        rooms,
+        work: props.work,
+        todos: props.todos,
+        messages: props.messages,
+        contextPending: props.contextPending,
+        draftsByRoom: fetched.draftsByRoom,
+        documentsByRoom: fetched.documentsByRoom,
+        pairing: props.pairing,
+        selfNodeId: props.selfNodeId,
+        since: seenAt,
+    });
+    const date = (time) => time
+        ? new Date(time).toLocaleString(undefined, {
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+        })
+        : '';
+    const markSeen = () => {
+        if (blocked)
+            return;
+        // Do not mark unseen document updates that arrived after this load.
+        const now = fetched.startedAt;
+        try {
+            localStorage.setItem(scope, String(now));
+            setStorageError(false);
+        }
+        catch {
+            setStorageError(true);
+        }
+        setSeenAt(now);
+    };
+    const jump = (item) => {
+        if (item.target.view)
+            props.onGo(item.target.view);
+        else
+            props.onOpen(item.roomId, item.target);
+    };
+    const render = (item) => h('article', { key: item.key, className: 'lm-digestRow' }, h('div', { className: 'lm-digestInfo' }, h('small', null, [item.roomName, item.time ? date(item.time) : ''].filter(Boolean).join(' · ') || '本机'), h('strong', null, item.title), item.detail ? h('p', null, item.detail) : null), h('button', { type: 'button', className: 'lm-btn lm-digestJump', onClick: () => jump(item) }, item.jump));
+    const section = (title, items, emptyText) => h('section', { key: title, className: 'lm-workBox lm-digestBox' }, h('header', null, h('h2', null, title), h('span', { className: 'lm-digestCount' }, String(items.length))), ...(items.length ? items.map(render) : [h('p', { key: 'empty' }, loading && rooms.length ? '正在读取项目…' : partial || props.stale ? '已读取的内容中暂无记录。' : emptyText)]));
+    const firstRun = !rooms.length && model.empty;
+    return h('section', { className: 'lm-workCenter lm-digest lm-workspacePage' }, h('header', null, h('div', null, h('h1', null, '回来汇总'), h('p', { 'aria-live': 'polite' }, props.stale
+        ? '当前为上次成功读取的记录，刷新后确认。'
+        : loading && rooms.length ? '正在汇总项目动态…'
+            : partial ? '汇总不完整，以下仅展示已读取的内容。'
+                : model.counts.action
+                    ? `有 ${model.counts.action} 项需要你处理，另有 ${model.counts.info} 条新动态。`
+                    : model.counts.info
+                        ? `没有需要你处理的事，有 ${model.counts.info} 条新动态。`
+                        : '这段时间没有新动态，也没有等你处理的事。'), h('p', { className: 'lm-digestSince' }, `动态范围：${date(seenAt)} 之后；需要处理的事不受时间限制。`)), h('div', { className: 'lm-workButtons' }, h('button', {
+        type: 'button',
+        className: 'lm-btn',
+        disabled: props.refreshing === true,
+        title: props.refreshing === true ? '正在刷新，请稍候' : '重新读取最新状态',
+        onClick: refresh,
+    }, props.refreshing === true ? '刷新中…' : '刷新'), h('button', {
+        type: 'button',
+        className: 'lm-btn',
+        disabled: Boolean(blocked) || model.counts.info === 0,
+        title: model.counts.info === 0
+            ? '没有新动态需要标记；需要处理的事不会被标记清掉'
+            : blocked ? '请先完成刷新并确认所有项目都已读取' : '标记本次汇总开始前的动态，保留之后的新变化',
+        onClick: markSeen,
+    }, '标记已看'))), storageError ? h('p', { role: 'alert' }, '浏览器未能保存进度，本次标记仅在当前页面有效。') : null, partial ? h('div', { role: 'alert', className: 'lm-workBox lm-digestPartial' }, h('strong', null, '部分项目未同步，暂不能标记已看'), h('p', null, fetched.missing.join('、')), h('p', null, '确认项目负责人在线后点刷新。离线缓存可能不是最新版本。')) : null, loading && rooms.length > 0
+        ? h('p', { className: 'lm-digestLoading', role: 'status' }, '正在汇总各房间的共享文档与待确认卡…')
+        : null, firstRun
+        ? h('section', { className: 'lm-workBox lm-digestBox' }, h('h2', null, '还没有可汇总的协作'), h('p', null, '加入或创建一个项目后，这里会汇总你离开期间的新决策、待确认卡、任务变化和新文档，不用逐个房间翻未读。'), h('div', { className: 'lm-workButtons' }, h('button', { type: 'button', className: 'lm-btn', onClick: props.onCreate }, '新建项目'), h('button', { type: 'button', className: 'lm-btn', onClick: () => props.onGo('network') }, '查看设备')))
+        : [
+            section('需要我处理', model.action, '没有等你确认或决策的事。待确认卡、待审批和配对请求会出现在这里。'),
+            section('只是知会', model.info, '这段时间没有新的任务变化、文档更新或未读消息。'),
+        ]);
+}
+    /* @ux-shell:digest:end */
         /* @ux-shell:model:start */
 // Generated from src/ui/models/workbench-identity.mts by scripts/build-typescript.mjs
 /** Pure projection: identity and version are not evidence of connection health. */
@@ -960,6 +1439,7 @@ function DiscoverProjectsPanel({ h, rows, query, onQuery, onJoin, onClose, busy,
         joining: '加入中…',
         hint: '同名项目已按房间编号区分，加入前请确认目标；加入仍由现有房间权限校验。',
         sameName: '同名项目',
+        emptySteps: ['对方机器上也打开 DSH，并启用本插件。', '两台机器连到同一个局域网（同一网段）。', '对方建好项目后，点左栏「发现项目」重新打开这里。'],
         ...labels,
     };
     const list = Array.isArray(rows) ? rows : [];
@@ -999,7 +1479,9 @@ function DiscoverProjectsPanel({ h, rows, query, onQuery, onJoin, onClose, busy,
         placeholder: copy.search,
         onChange: (event) => onQuery(event.target.value),
     }), error ? h('p', { className: 'lm-error lm-discoverError', role: 'alert' }, error) : null, h('div', { className: 'lm-discoverResults', 'aria-live': 'polite' }, list.length === 0
-        ? h('p', { className: 'lm-muted lm-discoverEmpty' }, copy.empty)
+        ? h('div', { className: 'lm-discoverEmptyWrap' }, h('p', { className: 'lm-muted lm-discoverEmpty' }, copy.empty), query
+            ? null
+            : h('ol', { className: 'lm-discoverGuide' }, ...(copy.emptySteps ?? []).map((step) => h('li', { key: step }, step))))
         : list.map((row) => {
             const leader = String(row?.leaderName ?? ''), device = String(row?.deviceName ?? '');
             const hasOrigin = leader !== '' || device !== '';
@@ -1034,7 +1516,37 @@ function shellReadState(state = {}) {
         observedAt: state.observedAt ?? null,
     };
 }
-function networkWorkspaceView({ self, peers, agents, agentsStatus, stale = false } = {}) {
+// Display only the actual listener ports, never default configuration guesses.
+function networkPortHint(self) {
+    const valid = (port) => Number.isInteger(port) && port >= 1 && port <= 65535;
+    return [valid(self?.discoveryPort) && 'UDP ' + self?.discoveryPort, valid(self?.port) && 'TCP ' + self?.port]
+        .filter(Boolean).join('、');
+}
+function networkWorkspaceView({ self, peers, agents, agentsStatus, stale = false, pairing } = {}) {
+    const pairingView = pairing && typeof pairing === 'object'
+        ? {
+            mode: pairing.mode === 'required' ? 'required' : 'open',
+            pairedCount: Number.isFinite(pairing.pairedCount) ? pairing.pairedCount : 0,
+            pendingIn: Array.isArray(pairing.pendingIn) ? pairing.pendingIn : [],
+            pendingOut: Array.isArray(pairing.pendingOut) ? pairing.pendingOut : [],
+            paired: Array.isArray(pairing.paired) ? pairing.paired : [],
+            trustedPeers: Array.isArray(pairing.trustedPeers) ? pairing.trustedPeers : [],
+            clusterSecretSet: pairing.clusterSecretSet === true || self?.secured === true,
+        }
+        : null;
+    const pairingStatusOf = (nodeId, peerRow) => {
+        if (typeof peerRow?.pairing === 'string')
+            return peerRow.pairing;
+        if (!pairingView)
+            return 'unpaired';
+        if (pairingView.paired.some((row) => row.nodeId === nodeId))
+            return 'paired';
+        if (pairingView.pendingIn.some((row) => row.nodeId === nodeId))
+            return 'pending-in';
+        if (pairingView.pendingOut.some((row) => row.nodeId === nodeId))
+            return 'pending-out';
+        return 'unpaired';
+    };
     const nodes = [], seen = new Set(), catalogueReady = agentsStatus === 'ready';
     const list = Array.isArray(peers) ? peers : [];
     if (typeof self?.nodeId === 'string' && self.nodeId) {
@@ -1044,6 +1556,8 @@ function networkWorkspaceView({ self, peers, agents, agentsStatus, stale = false
             id: self.nodeId,
             name: self.selfName || self.name || self.nodeId,
             local: true,
+            pairing: 'self',
+            trusted: false,
             ageSeconds: null,
             sessions: catalogueReady ? local.length : null,
             running: catalogueReady && local.every((a) => a?.status === 'running' || a?.status === 'idle')
@@ -1060,6 +1574,8 @@ function networkWorkspaceView({ self, peers, agents, agentsStatus, stale = false
             id: peer.nodeId,
             name: identity || (typeof peer.name === 'string' && peer.name ? peer.name : peer.nodeId),
             local: false,
+            pairing: pairingStatusOf(peer.nodeId, peer),
+            trusted: peer.trusted === true || (pairingView?.trustedPeers.includes(peer.nodeId) ?? false),
             ageSeconds: Number.isFinite(peer.ageSeconds) && peer.ageSeconds >= 0 ? peer.ageSeconds : null,
             sessions: null,
             running: null,
@@ -1072,7 +1588,41 @@ function networkWorkspaceView({ self, peers, agents, agentsStatus, stale = false
             if (matches.length)
                 n.sessions = matches.length;
         }
-    return { nodes, peerCount: Array.isArray(peers) ? nodes.filter((n) => !n.local).length : null, stale };
+    const discoveredCount = nodes.filter((n) => !n.local).length;
+    // Paired or pending devices that are not currently discovered still belong
+    // in the overview: a pending request must be answerable and a pairing must
+    // be revocable even while the other device is away.
+    if (pairingView) {
+        for (const [rows, status] of [
+            [pairingView.pendingIn, 'pending-in'],
+            [pairingView.pendingOut, 'pending-out'],
+            [pairingView.paired, 'paired'],
+        ]) {
+            for (const row of rows) {
+                if (!row || typeof row.nodeId !== 'string' || !row.nodeId || seen.has(row.nodeId))
+                    continue;
+                seen.add(row.nodeId);
+                nodes.push({
+                    id: row.nodeId,
+                    name: typeof row.name === 'string' && row.name ? row.name : row.nodeId,
+                    local: false,
+                    pairing: status,
+                    trusted: pairingView.trustedPeers.includes(row.nodeId),
+                    observed: false,
+                    ageSeconds: null,
+                    sessions: null,
+                    running: null,
+                });
+            }
+        }
+    }
+    return {
+        nodes,
+        portHint: networkPortHint(self),
+        peerCount: Array.isArray(peers) ? discoveredCount : null,
+        stale,
+        pairing: pairingView,
+    };
 }
     /* @ux-shell:workspace-model:end */
         /* @ux-shell:workspace-components:start */
@@ -1157,7 +1707,97 @@ function ManagementWorkspace({ h, self, uiVersion, hostVersion, onOpenAgents, la
         h('dd', { key: label }, value),
     ])), h('p', { className: 'lm-workspaceHint' }, copy.nickname), h('button', { type: 'button', className: 'lm-btn lm-managementAgents', onClick: onOpenAgents }, copy.agents), h('details', { className: 'lm-diagnosticHelp' }, h('summary', null, copy.diagnostics), h('p', null, copy.diagnosticHint)));
 }
-function AgentRegistryPane({ h, React, call, self, localAgents = [] }) {
+// Mirrors the server plan's scope (human member required, leader from
+// room.leader) so pre-check counts do not promise what confirm will skip.
+// Team/document-authority skips are only known server-side; rows shown
+// before 核对 are an estimate and the UI says so.
+function sessionHandoffPreview(rooms, nodeId, source, target) {
+    if (!nodeId || !source || source === 'human' || source === target || target === 'human')
+        return [];
+    const matches = (member, id) => member?.nodeId === nodeId && member.sessionId === id;
+    return rooms.flatMap((room) => {
+        if (room.deleted || room.lifecycle?.status === 'archived')
+            return [];
+        if (!room.members.some((row) => matches(row, 'human')))
+            return [];
+        const member = room.members.find((row) => matches(row, source));
+        const tasks = room.tasks.filter((task) => !task.deleted && ['open', 'doing', 'blocked'].includes(task.status) && matches(task.assignee, source));
+        if (!member && !tasks.length)
+            return [];
+        return [{
+                id: room.id, name: room.name, tasks,
+                agentId: member?.agentId ?? tasks[0]?.assignee?.agentId,
+                leader: room.leader?.key === nodeId + '/' + source,
+                missing: !member,
+                reason: !member ? '旧会话已离开项目' : '',
+                overlap: !!target && room.members.some((row) => matches(row, target)),
+            }];
+    });
+}
+function HandoffPreview({ h, React, self, localAgents, rooms, stale, agentsStatus, call, onComplete }) {
+    const [source, setSource] = React.useState('');
+    const [target, setTarget] = React.useState('');
+    const [plan, setPlan] = React.useState(null);
+    const [working, setWorking] = React.useState(false);
+    const [notice, setNotice] = React.useState('');
+    const local = localAgents.filter((row) => row.nodeId === self?.nodeId && row.id && row.id !== 'human' && row.cwd);
+    const old = local.find((row) => row.id === source);
+    const candidates = local.filter((row) => row.id !== source && row.cwd === old?.cwd);
+    const next = candidates.find((row) => row.id === target);
+    const affected = plan?.rows ?? (old && next ? sessionHandoffPreview(rooms, self.nodeId, source, target) : []);
+    const eligible = affected.filter((row) => !row.reason && !row.missing);
+    async function submitHandoff() {
+        if (working || stale || !old || !next)
+            return;
+        setWorking(true);
+        setNotice('');
+        try {
+            if (!plan) {
+                setPlan(await call('handoffPreview', { source, target }));
+                return;
+            }
+            const result = await call('handoffConfirm', { token: plan.token });
+            setPlan(null);
+            setSource('');
+            setTarget('');
+            const message = '已交接 ' + result.projects + ' 个项目、' + result.tasks +
+                ' 项任务，跳过 ' + result.skipped + ' 个项目。已请求新会话继续工作。';
+            setNotice(message);
+            try {
+                await onComplete?.();
+            }
+            catch {
+                setNotice(message + ' 请刷新项目列表。');
+            }
+        }
+        catch (error) {
+            setPlan(null);
+            setNotice(error.message || '交接未确认，请刷新后核对。');
+        }
+        finally {
+            setWorking(false);
+        }
+    }
+    const picker = (label, rows, value, update) => h('label', null, label, h('select', {
+        value, disabled: working || !rows.length, onChange: (event) => {
+            setPlan(null);
+            setNotice('');
+            update(event.target.value);
+        },
+    }, h('option', { value: '' }, '请选择'), ...rows.map(row => h('option', { key: row.id, value: row.id }, (row.name || row.id) + ' · ' + row.id))));
+    return h('details', { className: 'lm-diagnosticHelp lm-handoff' }, h('summary', null, '会话交接'), h('p', { className: 'lm-muted' }, '核对你参与的活跃项目和普通任务。确认后，新会话会收到旧会话最近的对话摘录并开始工作。历史消息和已完成任务保留原署名。'), stale ? h('p', { role: 'alert' }, '当前使用上次加载的项目数据。') : null, picker('旧会话', local, old?.id ?? '', (id) => { setSource(id); setTarget(''); }), picker('同一工作目录的新会话', candidates, next?.id ?? '', setTarget), agentsStatus === 'error' ? h('p', { role: 'alert' }, '会话目录读取失败，请刷新。') :
+        agentsStatus === 'loading' ? h('p', null, '正在读取会话目录…') :
+            !local.length ? h('p', null, '暂无可用的本机会话。') :
+                old && !candidates.length ? h('p', null, '请在旧会话的工作目录中新建会话。') : null, notice ? h('p', { role: 'status' }, notice) : null, next ? h('div', null, h('p', null, eligible.length + ' 个项目 · ' +
+        eligible.reduce((n, item) => n + item.tasks.length, 0) + ' 项未完成任务'), ...affected.map((item) => h('div', { key: item.id }, h('strong', null, item.name), item.reason ? ' · 将跳过，' + item.reason : '', item.agentId ? ' · Agent ' + item.agentId : '', item.leader ? ' · 旧会话是项目负责人' : item.missing ? ' · 旧会话已离开项目' : '', item.overlap ? ' · 新会话已是成员' : '', h('ul', null, ...item.tasks.map((task) => h('li', { key: task.id }, task.title, task.status === 'doing' ? ' · 进行中' :
+        task.status === 'blocked' ? ' · 受阻' : ' · 待处理'))))), plan ? h('div', null, h('p', { className: 'lm-muted' }, !eligible.length ? '只续接对话，不更改项目、任务和身份绑定。' : '', '将发送下方摘录（' + (plan.excerpt?.chars ?? 0) + ' 字符）进入新会话的模型上下文，请先核对内容。', plan.excerpt?.skipped ? '注意：摘录是旧会话最近对话全文，可能包含被跳过项目的讨论。' : '', plan.bind ? '新会话也将绑定 Agent ' + plan.bind + '。' : ''), plan.excerpt?.text ? h('details', null, h('summary', null, '查看将发送的对话摘录'), h('pre', { className: 'lm-handoffExcerpt' }, plan.excerpt.text)) : null)
+        : h('p', { className: 'lm-muted' }, '以上为估算，Team 或文档管理权等跳过原因以核对结果为准。'), h('button', {
+        type: 'button', className: 'lm-btn', onClick: submitHandoff,
+        disabled: working || stale || agentsStatus !== 'ready',
+    }, working ? '处理中…' : plan ? (eligible.length ? '确认交接并继续任务' : '确认仅续接对话') : '核对交接范围'), plan ? h('button', { type: 'button', className: 'lm-btn', disabled: working,
+        onClick: () => setPlan(null) }, '取消') : null) : null);
+}
+function AgentRegistryPane({ h, React, call, self, localAgents = [], rooms = [], stale, onRefresh, agentsStatus }) {
     const [rows, setRows] = React.useState(null);
     const [name, setName] = React.useState('');
     const [selected, setSelected] = React.useState('');
@@ -1218,7 +1858,10 @@ function AgentRegistryPane({ h, React, call, self, localAgents = [] }) {
         placeholder: 'Agent 名称',
         onChange: (event) => setName(event.target.value),
     });
-    return h('section', { className: 'lm-workspacePage', 'aria-label': '本机 Agent 身份' }, h('header', { className: 'lm-workspacePageHead' }, h('h2', null, '本机 Agent 身份'), button('刷新', () => void run(refresh))), h('p', { className: 'lm-muted' }, self?.selfName || self?.name || self?.nodeId || '本机'), h('p', { role: 'status' }, message || (busy ? '处理中…' : '')), rows === null
+    return h('section', { className: 'lm-workspacePage', 'aria-label': '本机 Agent 身份' }, h('header', { className: 'lm-workspacePageHead' }, h('h2', null, '本机 Agent 身份'), button('刷新', () => void run(async () => {
+        await Promise.all([refresh(), onRefresh?.()]);
+    }))), h('p', { className: 'lm-muted' }, self?.selfName || self?.name || self?.nodeId || '本机'), h(HandoffPreview, { h, React, self, localAgents, rooms, stale, agentsStatus, call,
+        onComplete: () => Promise.all([refresh(), onRefresh?.()]) }), h('p', { role: 'status' }, message || (busy ? '处理中…' : '')), rows === null
         ? null
         : h('div', null, h('select', {
             value: selected,
@@ -1425,7 +2068,7 @@ function filterJoinedProjects(input, query = '') {
             [room.name, room.topic, room.id].some((value) => typeof value === 'string' && value.toLocaleLowerCase().includes(needle)));
     });
 }
-const workspaceViews = ['home', 'todos', 'network', 'inbox', 'manage', 'rooms', 'agents'];
+const workspaceViews = ['home', 'digest', 'todos', 'network', 'inbox', 'manage', 'rooms', 'agents'];
 function workspaceNavigationTarget(value, rooms = []) {
     if (typeof value !== 'string')
         return null;
@@ -1455,6 +2098,7 @@ function WorkbenchNavigation({ h, rooms = [], archivedRooms = [], view, roomId, 
         projects: '我的项目',
         archived: '已归档',
         home: '工作台',
+        digest: '回来汇总',
         todos: '我的待办',
         network: '网络总览',
         inbox: '收件箱',
@@ -1468,7 +2112,7 @@ function WorkbenchNavigation({ h, rooms = [], archivedRooms = [], view, roomId, 
     const current = roomId && allowed.some((r) => r.id === roomId)
         ? 'room:' + roomId
         : 'view:' +
-            (['home', 'todos', 'network', 'inbox', 'manage', 'rooms', 'agents'].includes(view) ? view : 'inbox');
+            (['home', 'digest', 'todos', 'network', 'inbox', 'manage', 'rooms', 'agents'].includes(view) ? view : 'inbox');
     return h('div', { className: 'lm-workbenchNavigationWrap' }, h('nav', { className: 'lm-workbenchNavigation', 'aria-label': copy.switch }, h('button', {
         type: 'button',
         className: 'lm-navBtn lm-workbenchReturn lm-mainReturn',
@@ -1490,7 +2134,7 @@ function WorkbenchNavigation({ h, rooms = [], archivedRooms = [], view, roomId, 
             if (target)
                 onNavigate(target);
         },
-    }, h('optgroup', { label: copy.workspaces }, ...['home', 'todos', 'network', 'inbox', 'manage', 'rooms', 'agents'].map((id) => h('option', { key: id, value: 'view:' + id }, copy[id]))), mine.length
+    }, h('optgroup', { label: copy.workspaces }, ...['home', 'digest', 'todos', 'network', 'inbox', 'manage', 'rooms', 'agents'].map((id) => h('option', { key: id, value: 'view:' + id }, copy[id]))), mine.length
         ? h('optgroup', { label: copy.projects }, ...mine.map((room) => h('option', { key: room.id, value: 'room:' + room.id }, `${room.name || room.id} · ${room.id}`)))
         : null, past.length
         ? h('optgroup', { label: copy.archived }, ...past.map((room) => h('option', { key: room.id, value: 'room:' + room.id }, `${room.name || room.id} · ${room.id}`)))
@@ -1831,7 +2475,87 @@ function useComposerField(React, record, name, initial, canWrite = () => true) {
 .lm-welcome .lm-btn { margin-top:auto; }
 .lm-workCenter .lm-firstProject p { margin:8px 0 18px; }
 body:has(.lm-mainReturn) .lm-conversation.lm-workbenchReturn { display:none !important; }
+
+.lm-workCenter .lm-getStarted {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 16px;
+  padding: 0;
+  list-style: none;
+  margin: 20px 0;
+  counter-reset: steps;
+}
+.lm-getStarted li { counter-increment: steps; padding-left: 34px; position: relative; }
+.lm-getStarted li::before {
+  content: counter(steps);
+  position: absolute;
+  left: 0;
+  width: 24px;
+  line-height: 24px;
+  border-radius: 50%;
+  text-align: center;
+  background: var(--dsw-alias-bg-layer-2);
+}
+.lm-getStarted strong { font-size: 15px; }
+.lm-workCenter .lm-getStarted p { margin: 4px 0 0; }
     /* @ux-shell:center-styles:end */
+/* @ux-shell:digest-styles:start */
+.lm-digest .lm-digestSince {
+  margin-top: 4px;
+}
+.lm-digestLoading {
+  max-width: 1040px;
+  margin: 0 auto 16px;
+}
+.lm-digestBox > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.lm-digestCount {
+  font-size: 11px;
+  min-width: 18px;
+  text-align: center;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.lm-digestRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--wc-line, var(--dsw-alias-border-l1));
+}
+.lm-digestRow:first-of-type {
+  border-top: 0;
+}
+.lm-digestInfo {
+  min-width: 0;
+}
+.lm-digestInfo strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.lm-digestJump {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+@container (max-width: 520px) {
+  .lm-digestRow {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+}
+.lm-digestPartial { overflow-wrap: anywhere; border-inline-start: 3px solid var(--dsw-alias-state-warn-primary); }
+.lm-digestPartial p { margin-top: 6px; }
+    /* @ux-shell:digest-styles:end */
 /* @ux-shell:styles:start */
 .lm-workbenchHeader{position:sticky;top:-12px;z-index:2;background:var(--dsw-alias-bg-base);padding:8px 0 12px;border-bottom:1px solid var(--dsw-alias-border-l1);flex:none}
 .lm-workbenchHeader .lm-workbenchReturn{width:100%;justify-content:flex-start;gap:8px;padding:8px 10px;margin-bottom:12px;min-height:34px;background:transparent}
@@ -1859,8 +2583,8 @@ body:has(.lm-mainReturn) .lm-conversation.lm-workbenchReturn { display:none !imp
 .lm-welcome section > button { margin-top:auto }
     /* @ux-shell:styles:end */
 /* @ux-shell:project-styles:start */
-.lm-discoverTrigger{width:100%;justify-content:space-between;margin-top:10px}
-.lm-discoverPanel{position:fixed;right:24px;top:72px;bottom:24px;width:min(680px,calc(100vw - 340px));z-index:50;display:flex;flex-direction:column;gap:12px;padding:20px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:10px;box-sizing:border-box;box-shadow:0 8px 32px #0002;min-width:0;overflow:hidden}
+.lm-discoverTrigger{width:100%;justify-content:space-between}
+.lm-discoverPanel{position:fixed;right:24px;top:72px;bottom:24px;width:min(420px,calc(100vw - 340px));z-index:50;display:flex;flex-direction:column;gap:12px;padding:20px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:10px;box-sizing:border-box;box-shadow:0 8px 32px #0002;min-width:0;overflow:hidden}
 .lm-discoverHead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none}
 .lm-discoverHead h2{margin:0;font-size:18px;font-weight:600}
 .lm-discoverHint,.lm-discoverLeader,.lm-discoverTopic{margin:0;font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.6;overflow-wrap:anywhere}
@@ -1886,8 +2610,9 @@ body:has(.lm-mainReturn) .lm-conversation.lm-workbenchReturn { display:none !imp
 .lm-archiveConfirmText{color:var(--dsw-alias-label-secondary);line-height:1.5;overflow-wrap:anywhere}
 .lm-archiveConfirmActions{display:flex;gap:6px}
 .lm-archiveRoom{align-self:flex-start;min-height:30px}
-@media(max-width:1100px){.lm-discoverPanel{left:16px;right:16px;top:56px;bottom:16px;width:auto;max-width:720px;margin-left:auto}}
+@media(max-width:1100px){.lm-discoverPanel{left:16px;right:16px;top:56px;bottom:16px;width:auto;max-width:460px;margin-left:auto}}
 @media(max-width:600px){.lm-discoverPanel{left:8px;right:8px;top:48px;bottom:8px;padding:14px}.lm-discoverProject{gap:10px}.lm-discoverHead h2{font-size:16px}}
+.lm-discoverGuide{margin:4px 0 0;padding-left:20px;font-size:13px;line-height:1.9;color:var(--dsw-alias-label-secondary)}
     /* @ux-shell:project-styles:end */
 /* @ux-shell:workspace-styles:start */
 /* Semantic state tokens scoped to the real panel root (there is no .lm-workbench class).
@@ -1906,6 +2631,18 @@ body:has(.lm-mainReturn) .lm-conversation.lm-workbenchReturn { display:none !imp
 @media(max-width:900px){.lm-workspacePage{padding:18px}.lm-deviceRow{align-items:flex-start;flex-direction:column;gap:12px}.lm-deviceFacts{width:100%;min-width:0}.lm-managementFacts{grid-template-columns:100px minmax(0,1fr);padding:16px;gap:12px}.lm-shellStale{margin:0 12px 10px}}
 
 .lm-workspacePageHead>.lm-btn{flex:none;white-space:nowrap}
+
+/* Management page: facts, reclaim report and agent identity stack tightly
+   instead of the facts page stretching to fill the pane. */
+.lm-managementWorkspace{flex:none;padding-bottom:8px}
+.lm-managementWorkspace .lm-workspacePageHead{margin-bottom:14px}
+.lm-managementWorkspace .lm-managementFacts{gap:10px 24px;padding:16px 18px}
+.lm-managementWorkspace .lm-workspaceHint{margin:12px 0}
+.lm-managementWorkspace .lm-diagnosticHelp{margin:14px 0 0}
+.lm-handoff label{display:grid;gap:6px;margin:12px 0;font-size:13px}
+.lm-handoff select{width:100%;min-width:0;max-width:100%}
+.lm-handoff li{overflow-wrap:anywhere}
+.lm-handoffExcerpt{max-height:240px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.5}
     /* @ux-shell:workspace-styles:end */
 /* @ux-shell:workspace-nav-styles:start */
 .lm-workbenchNavigationWrap{flex:none;min-width:0}.lm-workbenchNavigation{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 12px;min-height:44px;border-bottom:1px solid var(--dsw-alias-border-l1)}.lm-workbenchNavigation>.lm-mainReturn{position:static;margin:0;white-space:nowrap;align-self:auto}.lm-sidebarToggle{font-size:12px;min-height:32px;gap:6px}.lm-workspaceSwitch{min-width:140px;max-width:340px;flex:1;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;padding:6px 8px;min-height:32px;overflow:hidden;text-overflow:ellipsis}.lm-workspaceSwitch:focus-visible,.lm-sidebarToggle:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}.lm-navigationNotice{font-size:12px;color:var(--dsw-alias-label-secondary);margin:6px 20px;overflow-wrap:anywhere}.lm-projectSearch{font-size:12px;min-height:32px;box-sizing:border-box;flex:none;margin:2px 0 6px}.lm-rail .lm-projectSearch{width:100%}
@@ -2057,6 +2794,32 @@ body:has(.lm-mainReturn) .lm-conversation.lm-workbenchReturn { display:none !imp
  .lm-networkWorkbench .lm-networkTopology .lm-networkNode{position:static;transform:none;width:100%;box-sizing:border-box;padding:12px;font-size:12px}
  .lm-networkWorkbench .lm-networkCompactNotice{display:block}
 }
+
+/* Empty state: the three-step guide leads, topology shrinks to a footnote. */
+.lm-networkWorkbench .lm-networkGuide{border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);padding:16px 18px;margin-bottom:16px}
+.lm-networkWorkbench .lm-networkGuideTitle{margin:0 0 10px;font-size:14px;font-weight:600}
+.lm-networkWorkbench .lm-networkGuideSteps{margin:0;padding-left:20px;font-size:13px;line-height:1.9;color:var(--dsw-alias-label-secondary)}
+.lm-networkWorkbench .lm-networkTopologyEmpty{height:220px}
+@media(max-width:1100px){.lm-networkWorkbench .lm-networkTopologyEmpty{height:200px}}
+@media(max-width:650px){.lm-networkWorkbench .lm-networkTopologyEmpty{height:auto}}
+
+/* Device pairing: status badges, pending banner, mode bar, detail actions. */
+.lm-networkWorkbench .lm-networkPairBadge{align-self:flex-start;font-size:10px;line-height:1.5;padding:1px 7px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary)}
+.lm-networkWorkbench .lm-networkPairPaired{color:var(--dsw-alias-state-success-primary,var(--dsw-alias-brand-primary));border-color:currentColor}
+.lm-networkWorkbench .lm-networkPairPending{color:var(--dsw-alias-state-warning-primary,var(--dsw-alias-state-error-primary));border-color:currentColor;font-weight:600}
+.lm-networkWorkbench .lm-networkPairUnpaired{color:var(--dsw-alias-state-error-primary,var(--dsw-alias-label-secondary));border-color:currentColor}
+.lm-networkWorkbench .lm-networkPairBanner{padding:12px 14px;border:1px solid var(--dsw-alias-state-warning-primary,var(--lm-state-warn,var(--dsw-alias-border-l1)));border-radius:8px;margin-bottom:16px}
+.lm-networkWorkbench .lm-networkPairBannerTitle{margin:0 0 8px;font-size:13px;font-weight:600}
+.lm-networkWorkbench .lm-networkPairBannerRow{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px;padding:6px 0}
+.lm-networkWorkbench .lm-networkPairBannerRow .lm-networkDetailId{flex:1;min-width:140px}
+.lm-networkWorkbench .lm-networkPairMode{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;margin-bottom:16px;font-size:13px}
+.lm-networkWorkbench .lm-networkPairModeText{flex:1;min-width:180px}
+.lm-networkWorkbench .lm-networkPairConfirm{flex-basis:100%;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:10px 12px;background:var(--dsw-alias-bg-layer-1)}
+.lm-networkWorkbench .lm-networkPairPrompt{margin:0 0 6px;font-size:12px;line-height:1.7}
+.lm-networkWorkbench .lm-networkPairActions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.lm-networkWorkbench .lm-networkPairDetail{margin-top:4px}
+.lm-networkWorkbench .lm-networkPairDetail .lm-networkPairConfirm{margin-top:10px}
+.lm-networkWorkbench .lm-networkPairError{flex-basis:100%;margin:0;font-size:12px;color:var(--dsw-alias-state-error-primary,var(--dsw-alias-label-secondary))}
     /* @ux-shell:network-styles:end */
 /* @ux-shell:task-board-styles:start */
 .lm-roomTaskBoard{display:flex;flex-direction:column;gap:16px;min-height:0;overflow:auto;padding:24px;color:var(--dsw-alias-label-primary)}
@@ -2284,6 +3047,8 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
 .lm-identMeta{color:var(--dsw-alias-label-secondary);font-size:11px;word-break:break-all}
 .lm-railTitle{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--dsw-alias-label-secondary)}
 .lm-nav{display:flex;flex-direction:column;gap:2px;padding:4px 0 8px}
+.lm-navGroup{font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--dsw-alias-label-secondary);padding:10px 10px 3px}
+.lm-navGroup:first-child{padding-top:2px}
 .lm-navBtn{display:flex;align-items:center;gap:8px;border:0;background:none;cursor:pointer;color:var(--dsw-alias-label-primary);font-size:13px;padding:7px 10px;border-radius:8px;text-align:left;white-space:nowrap;flex-shrink:0;transition:all .12s ease}
 .lm-navBtn:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary) 6%,var(--dsw-alias-bg-base))}
 .lm-navBtn:active{background:color-mix(in srgb,var(--dsw-alias-label-primary) 12%,var(--dsw-alias-bg-base));transform:translateY(.5px)}
@@ -2295,6 +3060,40 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
 .lm-railList{display:flex;flex-direction:column;gap:2px}
 .lm-railIdent{margin-top:auto;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1);border-bottom:0}
 .lm-railEmpty{font-size:12px;padding:2px 4px}
+/* Collapsed host sidebar: the rail lives in the native sidebar.workspaces
+   slot, so its width follows the host column, not the viewport. The wrapper
+   is the container-query anchor; at icon-rail widths labels hide behind
+   first-character glyphs instead of being squeezed one character per line,
+   and at every width rail text truncates with an ellipsis rather than
+   wrapping vertically. */
+.lm-railWrap{container-type:inline-size;container-name:lm-rail;flex:1;width:100%;height:100%;max-height:100%;min-width:0;min-height:0;display:flex;flex-direction:column}
+.lm-navGlyph{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;flex:none;color:var(--dsw-alias-label-secondary)}
+.lm-navBtn:hover .lm-navGlyph,.lm-navBtnActive .lm-navGlyph{color:currentColor}
+.lm-navIcon{width:16px;height:16px;display:block}
+.lm-sectionIcon{width:13px;height:13px;display:block;flex:none}
+.lm-identDot{display:none}
+.lm-rail .lm-navLabel,.lm-rail .lm-navGroup,.lm-rail .lm-sectionHead>span,.lm-rail .lm-brandTitle,.lm-rail .lm-returnLabel,.lm-rail .lm-archivedToggle,.lm-rail .lm-railEmpty,.lm-rail .lm-identName,.lm-rail .lm-identMeta,.lm-rail .lm-note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:100%}
+.lm-rail .lm-navLabel{flex:1}
+.lm-rail .lm-identMeta{word-break:normal}
+@container lm-rail (max-width:120px){
+.lm-rail{padding:10px 6px;gap:6px;overflow-x:hidden}
+.lm-rail .lm-workbenchHeader{padding:0}
+.lm-rail .lm-workbenchHeader .lm-workbenchReturn{justify-content:center;margin-bottom:0;padding:8px 2px}
+.lm-rail .lm-returnLabel,.lm-rail .lm-brand,.lm-rail .lm-versionDetails,.lm-rail .lm-versionMismatch,.lm-rail .lm-navGroup,.lm-rail .lm-navLabel,.lm-rail .lm-railSection:not(.lm-notify){display:none}
+.lm-rail .lm-nav{padding:2px 0;gap:4px}
+.lm-rail .lm-navBtn{position:relative;justify-content:center;padding:6px 2px;min-height:40px}
+.lm-rail .lm-navGlyph{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);flex:none}
+.lm-rail .lm-navIcon{width:18px;height:18px}
+.lm-rail .lm-navBtnActive .lm-navGlyph{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,var(--dsw-alias-bg-layer-2))}
+.lm-rail .lm-navCount{position:absolute;top:2px;right:2px;margin:0;min-width:14px;padding:0 3px;font-size:10px;line-height:14px}
+.lm-rail .lm-note{text-align:center}
+.lm-rail .lm-notify{padding:6px 4px}
+.lm-rail .lm-notifyText,.lm-rail .lm-notifyHint,.lm-rail .lm-notify .lm-sectionHead,.lm-rail .lm-notifyChannel,.lm-rail .lm-notifyDismiss{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lm-rail .lm-railIdent{align-items:center;padding-top:10px}
+.lm-rail .lm-railIdent>.lm-muted,.lm-rail .lm-identName,.lm-rail .lm-identMeta,.lm-rail .lm-nickRow{display:none}
+.lm-rail .lm-identDot{display:block;width:10px;height:10px;border-radius:50%;background:var(--dsw-alias-state-success-primary,var(--dsw-alias-brand-primary));flex:none}
+.lm-rail .lm-identDotOpen{background:var(--dsw-alias-state-warning-primary,var(--dsw-alias-state-error-primary))}
+}
 .lm-notify{gap:6px;padding:8px 6px;border:1px solid var(--dsw-alias-state-warn);border-radius:8px;background:var(--dsw-alias-bg-layer-1)}
 .lm-notifyItem{display:flex;flex-direction:column;gap:4px;padding:4px 0;border-top:1px solid var(--dsw-alias-border-l1)}
 .lm-notifyItem:first-of-type{border-top:0}
@@ -2360,6 +3159,12 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
 .lm-bubbleSystem{background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-border-l2)}
 .lm-bubbleMine{border-color:var(--dsw-alias-brand-primary)}
 .lm-bubblePlain{white-space:pre-wrap}
+.lm-messageDevice{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.lm-bubbleMeta{position:relative}
+.lm-messageCopy{opacity:0;transition:opacity .15s}
+.lm-bubbleRow:hover .lm-messageCopy,.lm-bubbleRow:focus-within .lm-messageCopy{opacity:1}
+@media (hover:none){.lm-messageCopy{opacity:1}}
+.lm-identOpen{color:var(--dsw-alias-state-warning-primary,var(--dsw-alias-state-error-primary));font-weight:600}
 .lm-composer{border:0;margin:0;min-width:0;display:flex;flex-direction:column;align-items:center;padding:0 16px 12px}
 /* Composer card, matching dsh-agent-team's composer.module.css: the shell's
    input fill, a hairline drawn by the elevation stroke rather than a border,
@@ -2607,6 +3412,29 @@ html[data-lan-mesh-mode='lanmesh'] nav[class*='panelList']{display:none}
 .lm-docCreate{display:flex;flex-direction:column;gap:2px}
 .lm-docConfirm{align-items:center;gap:8px;margin-top:4px}
 .lm-docRenameRow{margin-top:2px}
+.lm-cardDialog.lm-cardDialog{width:min(660px,94vw);max-width:94vw}
+.lm-cardContent{max-height:65vh;overflow:auto}
+.lm-cardFields{border:0;padding:0;margin:0;display:grid;gap:8px;min-width:0}
+.lm-cardDialog .lm-contextCardSection{padding:0;background:transparent;border:none}
+.lm-contextCardSelect{max-width:100%}
+.lm-contextCardSection{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--lmr-radius-lg,14px);background:var(--dsw-alias-bg-layer-1)}
+.lm-contextCardHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lm-contextCardTitle{margin:0;font-size:14px;font-weight:600}
+.lm-contextCardCount{font-size:11px;border-radius:999px;padding:1px 8px;background:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-label-primary-foreground)}
+.lm-contextCardHint{margin:0;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary)}
+.lm-contextCardRequestRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lm-contextCardSelect{font:inherit;font-size:12px;padding:5px 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary)}
+.lm-contextCardWaiting{font-size:12px;color:var(--dsw-alias-label-secondary)}
+.lm-contextCard{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--lmr-radius-md,10px);background:var(--dsw-alias-bg-base)}
+.lm-contextCardMeta{font-size:12px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.lm-contextCardLabel{font-size:12px;font-weight:600}
+.lm-contextCardGoal{min-height:56px}
+.lm-contextCardItemRow{display:flex;gap:6px;align-items:flex-start}
+.lm-contextCardItem{flex:1 1 auto;min-height:34px}
+.lm-contextCardRefs{display:flex;flex-direction:column;gap:4px;font-size:12px;overflow-wrap:anywhere}
+.lm-contextCardRef{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.lm-contextCardActions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lm-contextCardBadge{font-size:11px;border-radius:999px;padding:1px 8px;white-space:nowrap;background:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-label-primary-foreground)}
 `;
         /**
          * Shorten an id for a select option, where width is scarce.
@@ -2838,8 +3666,15 @@ function mergeRoomTranscript(earlier, current) {
 }
     /* @ux-shell:history-model:end */
         function messageStamp(message) {
-            const value = message?.at ?? message?.receivedAt ?? message?.sentAt ?? '';
-            return String(value).replace('T', ' ').slice(0, 19);
+            const value = message?.at ?? message?.receivedAt ?? message?.sentAt ?? message?.createdAt ?? message?.updatedAt;
+            if (value == null || value === '')
+                return '';
+            const date = new Date(value);
+            if (!Number.isFinite(date.getTime()))
+                return '';
+            const two = (n) => String(n).padStart(2, '0');
+            return [date.getFullYear(), two(date.getMonth() + 1), two(date.getDate())].join('-') +
+                ' ' + [date.getHours(), date.getMinutes(), date.getSeconds()].map(two).join(':');
         }
         /**
          * A room message's sender, falling back to the node id.
@@ -3206,6 +4041,66 @@ function mergeRoomTranscript(earlier, current) {
             }, h('circle', { cx: 5, cy: 12, r: 2.4 }), h('circle', { cx: 19, cy: 6.5, r: 2.4 }), h('circle', { cx: 19, cy: 17.5, r: 2.4 }), h('path', { d: 'M7.3 11 16.7 7.4' }), h('path', { d: 'M7.3 13 16.6 16.6' }));
         }
         /**
+         * Rail navigation icons: one 16px grid, 1.5 stroke, round caps,
+         * currentColor only, so expanded and collapsed rails share one set.
+         * Manage uses a pulse line rather than a gear: the pane is mostly
+         * identity/diagnostics, and a gear would promise settings it lacks.
+         */
+        const NAV_ICON_PATHS = {
+            home: [
+                h('rect', { x: 2.5, y: 2.5, width: 4.5, height: 4.5, rx: 1.2 }),
+                h('rect', { x: 9, y: 2.5, width: 4.5, height: 4.5, rx: 1.2 }),
+                h('rect', { x: 2.5, y: 9, width: 4.5, height: 4.5, rx: 1.2 }),
+                h('rect', { x: 9, y: 9, width: 4.5, height: 4.5, rx: 1.2 }),
+            ],
+            digest: [
+                h('path', { d: 'M13.2 8a5.2 5.2 0 1 1-1.6-3.7' }),
+                h('path', { d: 'M13.4 1.9v2.7h-2.7' }),
+                h('path', { d: 'M8 5.4V8l1.9 1.3' }),
+            ],
+            todos: [
+                h('rect', { x: 3.5, y: 2.5, width: 9, height: 11, rx: 1.5 }),
+                h('path', { d: 'm5.8 8.2 1.7 1.7 3-3.6' }),
+            ],
+            inbox: [
+                h('path', { d: 'M2.5 9.8 4.2 3.5h7.6l1.7 6.3v2.4a1.3 1.3 0 0 1-1.3 1.3H3.8a1.3 1.3 0 0 1-1.3-1.3Z' }),
+                h('path', { d: 'M2.5 9.8h3.2l1.1 1.6h2.4l1.1-1.6h3.2' }),
+            ],
+            network: [
+                h('circle', { cx: 3.5, cy: 8, r: 1.7 }),
+                h('circle', { cx: 12.5, cy: 4, r: 1.7 }),
+                h('circle', { cx: 12.5, cy: 12, r: 1.7 }),
+                h('path', { d: 'M5.1 7.2 10.9 4.8M5.1 8.8l5.8 2.4' }),
+            ],
+            discover: [
+                h('circle', { cx: 8, cy: 8, r: 5.7 }),
+                h('path', { d: 'm10.6 5.4-1.5 3.7-3.7 1.5 1.5-3.7Z' }),
+                h('circle', { cx: 8, cy: 8, r: 0.4, fill: 'currentColor', stroke: 'none' }),
+            ],
+            manage: [h('path', { d: 'M1.8 8h2.9l1.8-4.2 2.8 8.4 1.8-4.2h3.1' })],
+            projects: [
+                h('path', { d: 'M2.5 4.2a1.2 1.2 0 0 1 1.2-1.2h2.6l1.6 2h4.4a1.2 1.2 0 0 1 1.2 1.2v5.3a1.2 1.2 0 0 1-1.2 1.2H3.7a1.2 1.2 0 0 1-1.2-1.2Z' }),
+            ],
+            agents: [
+                h('rect', { x: 3, y: 5, width: 10, height: 7.5, rx: 2 }),
+                h('path', { d: 'M8 5V2.8M8 2.8h.01' }),
+                h('path', { d: 'M5.8 8.8h.01M10.2 8.8h.01M6.2 10.8h3.6' }),
+            ],
+        };
+        function NavIcon(props) {
+            return h('svg', {
+                className: props.className ?? 'lm-navIcon',
+                'aria-hidden': true,
+                focusable: false,
+                viewBox: '0 0 16 16',
+                fill: 'none',
+                stroke: 'currentColor',
+                strokeWidth: 1.5,
+                strokeLinecap: 'round',
+                strokeLinejoin: 'round',
+            }, ...(NAV_ICON_PATHS[props.name] ?? []));
+        }
+        /**
          * Pick which agent session the panel speaks as. v0.2.0: the panel always
          * acts as the human, so there is no picker.
          */
@@ -3559,7 +4454,10 @@ function MessageBody(props) {
                     (props.messageRow?.continuation ? ' lm-messageContinuation' : ''),
                 'data-message-id': message.id ?? undefined,
                 'data-message-key': typeof message.id === 'string' ? JSON.stringify([message.from?.nodeId ?? '', message.id]) : undefined,
-            }, h('div', { className: 'lm-bubbleMeta' }, props.messageRow?.continuation
+            }, h('div', {
+                className: 'lm-bubbleMeta',
+                title: props.messageRow?.deviceLabel || undefined,
+            }, props.messageRow?.continuation
                 ? null
                 : h('strong', {
                     className: 'lm-bubbleWho lm-bubbleWho' +
@@ -3568,7 +4466,10 @@ function MessageBody(props) {
                 ? null
                 : h('span', { className: 'lm-messageKind' }, kind === 'human' ? '人类' : kind === 'agent' ? 'Agent' : '系统'), props.messageRow?.continuation
                 ? null
-                : h('span', { className: 'lm-messageDevice' }, props.messageRow?.deviceLabel || '来源设备未知'), h('time', {
+                : h('span', {
+                    className: 'lm-messageDevice',
+                    title: props.messageRow?.deviceLabel || '来源设备未知',
+                }, props.messageRow?.deviceLabel || '来源设备未知'), h('time', {
                 className: 'lm-bubbleWhen',
                 dateTime: props.messageRow?.timestamp || undefined,
                 title: props.messageRow?.timestamp || messageStamp(message),
@@ -3804,6 +4705,39 @@ function MessageBody(props) {
             const [deliveriesOpen, setDeliveriesOpen] = React.useState(false);
             const [deliveries, setDeliveries] = React.useState({ status: 'idle', rows: [], reason: '' });
             const deliverySequence = React.useRef(0);
+            // Context-card drafts awaiting this person's confirmation. Drafts are
+            // local-only; confirming shares one as a pinned shared document.
+            const [cardState, setCardState] = React.useState({
+                status: 'loading',
+                drafts: [],
+                requests: [],
+                localMembers: [],
+                reason: '',
+            });
+            const [cardEdits, setCardEdits] = React.useState({});
+            const [cardsOpen, setCardsOpen] = React.useState(Boolean(props.initialDraft));
+            const agentPreference = 'dsh.lanmesh.representative.' + props.nodeId + '.' + roomId;
+            const [cardSession, setCardSession] = React.useState(() => {
+                try {
+                    return localStorage.getItem(agentPreference) || '';
+                }
+                catch {
+                    return '';
+                }
+            });
+            const pickedAgent = cardState.localMembers.find((m) => m.sessionId === cardSession)
+                ?? cardState.localMembers.find((m) => m.live)
+                ?? cardState.localMembers[0];
+            const selectedSession = String(pickedAgent?.sessionId ?? '');
+            const chooseAgent = (id) => {
+                setCardSession(id);
+                try {
+                    localStorage.setItem(agentPreference, id);
+                }
+                catch { /* Session-only preference. */ }
+            };
+            const [cardBusy, setCardBusy] = React.useState('');
+            const cardSequence = React.useRef(0);
             React.useEffect(() => () => {
                 deliverySequence.current += 1;
             }, [roomId]);
@@ -3854,6 +4788,119 @@ function MessageBody(props) {
             React.useEffect(() => {
                 loadList();
             }, [loadList]);
+            const loadCards = React.useCallback(async () => {
+                const sequence = ++cardSequence.current;
+                try {
+                    const value = await call('contextCardDrafts', { roomId });
+                    if (sequence !== cardSequence.current)
+                        return;
+                    const drafts = Array.isArray(value?.drafts) ? value.drafts : [];
+                    setCardState({
+                        status: 'ready',
+                        drafts,
+                        requests: Array.isArray(value?.requests) ? value.requests : [],
+                        localMembers: Array.isArray(value?.localMembers) ? value.localMembers : [],
+                        reason: '',
+                    });
+                    // Seed edit fields for new drafts; never clobber typing on a poll.
+                    setCardEdits((current) => {
+                        const next = { ...current };
+                        for (const draft of drafts)
+                            if (!next[draft.draftId])
+                                next[draft.draftId] = {
+                                    goal: String(draft.goal ?? ''),
+                                    decisions: [...(draft.decisions ?? [])],
+                                    openQuestions: [...(draft.openQuestions ?? [])],
+                                    references: [...(draft.references ?? [])],
+                                };
+                        return next;
+                    });
+                }
+                catch (error) {
+                    if (sequence === cardSequence.current)
+                        setCardState((current) => ({
+                            ...current,
+                            status: 'error',
+                            reason: errorText(error),
+                        }));
+                }
+            }, [call, roomId]);
+            React.useEffect(() => {
+                if (props.readOnly)
+                    return;
+                loadCards();
+                const timer = (cardsOpen || !DshModal) ? setInterval(loadCards, 5000) : undefined;
+                return () => {
+                    cardSequence.current += 1;
+                    clearInterval(timer);
+                };
+            }, [loadCards, cardsOpen, props.readOnly, props.pendingCount]);
+            const editCard = (draftId, patch) => setCardEdits((current) => ({
+                ...current,
+                [draftId]: { ...current[draftId], ...patch },
+            }));
+            const requestCard = async () => {
+                const sessionId = selectedSession;
+                if (sessionId === '' || cardBusy || !pickedAgent?.live)
+                    return;
+                chooseAgent(sessionId);
+                setCardBusy('request');
+                try {
+                    await call('contextCardRequest', { roomId, sessionId });
+                    flash(COPY.contextCardRequested, false);
+                    await loadCards();
+                }
+                catch (error) {
+                    flash(`${COPY.error}: ${errorText(error)}`, true);
+                }
+                finally {
+                    setCardBusy('');
+                }
+            };
+            const confirmCard = async (draft) => {
+                const draftId = String(draft.draftId ?? '');
+                const edits = cardEdits[draftId] ?? draft;
+                setCardBusy(`confirm-${draftId}`);
+                try {
+                    await call('contextCardConfirm', {
+                        draftId,
+                        edits: {
+                            goal: edits.goal,
+                            decisions: (edits.decisions ?? []).filter((item) => item.trim() !== ''),
+                            openQuestions: (edits.openQuestions ?? []).filter((item) => item.trim() !== ''),
+                            references: edits.references ?? [],
+                        },
+                    });
+                    flash(COPY.contextCardShared, false);
+                    await loadCards();
+                    await loadList();
+                    props.onChanged?.();
+                }
+                catch (error) {
+                    // Leader offline and friends: the draft stays pending, edits kept.
+                    flash(`${COPY.error}: ${errorText(error)}`, true);
+                    await loadCards();
+                }
+                finally {
+                    setCardBusy('');
+                }
+            };
+            const discardCard = async (draft) => {
+                const draftId = String(draft.draftId ?? '');
+                setCardBusy(`discard-${draftId}`);
+                try {
+                    await call('contextCardDiscard', { draftId });
+                    flash(COPY.contextCardDiscarded, false);
+                    await loadCards();
+                    props.onChanged?.();
+                }
+                catch (error) {
+                    flash(`${COPY.error}: ${errorText(error)}`, true);
+                }
+                finally {
+                    setCardBusy('');
+                }
+            };
             /**
              * Read one document (optionally one of its revisions).
              * `keepDraft` is how a conflict refresh leaves the user's draft alone.
@@ -3917,6 +4964,12 @@ function MessageBody(props) {
                     setBusy('');
                 }
             }, [readDocument]);
+            React.useEffect(() => {
+                if (props.initialDocument) {
+                    setSelectedId(props.initialDocument);
+                    openDocument(props.initialDocument);
+                }
+            }, [props.initialDocument, openDocument]);
             const loadHistory = React.useCallback(async (cursor) => {
                 const document = view.document;
                 if (document === null || document === undefined)
@@ -4227,7 +5280,7 @@ function MessageBody(props) {
             const listBlock = stateLine !== null
                 ? stateLine
                 : list.documents.length === 0
-                    ? h('div', { className: 'lm-muted lm-docListState' }, COPY.docEmpty)
+                    ? h('div', { className: 'lm-muted lm-docListState' }, '文档列表 · 0')
                     : h('div', { className: 'lm-docList' }, ...list.documents.map((row) => h('button', {
                         key: row.documentId ?? labelOf(row),
                         type: 'button',
@@ -4236,7 +5289,7 @@ function MessageBody(props) {
                             setSelectedId(String(row.documentId ?? ''));
                             openDocument(String(row.documentId ?? ''));
                         },
-                    }, h('span', { className: 'lm-docRowTitle' }, String(row.title ?? '')), h('span', { className: 'lm-docRowHead' }, shortId(row.headRevisionId)), h('span', { className: 'lm-docRowAuthor' }, String(row.authorName ?? '')), row.relatedTaskId === undefined || row.relatedTaskId === ''
+                    }, h('span', { className: 'lm-docRowTitle' }, String(row.title ?? '')), h('span', { className: 'lm-docRowHead' }, shortId(row.headRevisionId)), h('span', { className: 'lm-docRowAuthor' }, String(row.authorName ?? '')), typeof row.relatedTaskId !== 'string' || !row.relatedTaskId.trim()
                         ? null
                         : h('span', { className: 'lm-docRowTask' }, `${COPY.docTask} ${shortId(row.relatedTaskId)}`), typeof row.conflictCount === 'number' && row.conflictCount > 0
                         ? h('span', { className: 'lm-docConflicts' }, `${COPY.docConflicts} ${row.conflictCount}`)
@@ -4362,7 +5415,8 @@ function MessageBody(props) {
                         : null));
                 detailBlock = h('div', { className: 'lm-docDetail' }, h('div', { className: 'lm-docHead' }, h('span', { className: 'lm-docTitle' }, String(document.title ?? '')), h('span', { className: 'lm-docMeta' }, `${COPY.docHead} ${shortId(document.headRevisionId)} · ${String(document.contentHash ?? '').slice(0, 8)}`), view.revision === null
                     ? null
-                    : h('span', { className: 'lm-docMeta' }, `${COPY.docAuthor} ${String(view.revision.authorName ?? '')} · ${COPY.docUpdated} ${messageStamp(view.revision)}`)), h('div', { className: 'lm-docTabs', role: 'tablist' }, ...tabs.map((tab) => h('button', {
+                    : h('span', { className: 'lm-docMeta' }, [view.revision.authorName && COPY.docAuthor + ' ' + view.revision.authorName,
+                        messageStamp(view.revision) && COPY.docUpdated + ' ' + messageStamp(view.revision)].filter(Boolean).join(' · '))), h('div', { className: 'lm-docTabs', role: 'tablist' }, ...tabs.map((tab) => h('button', {
                     key: tab,
                     type: 'button',
                     className: mode === tab ? 'lm-docTab lm-docTabActive' : 'lm-docTab',
@@ -4463,7 +5517,7 @@ function MessageBody(props) {
                     },
                 }))
                 : null;
-            const headerBlock = h('header', { className: 'lm-docsHeader' }, h('div', { className: 'lm-docsHeaderText' }, h('h2', { className: 'lm-docsTitle' }, COPY.docList), h('p', { className: 'lm-docsSubtitle' }, '房间内共享的 Markdown 文档 · 版本、提案与历史由服务端账本确认')), h('div', { className: 'lm-docsActions' }, importControl, canCreate === true
+            const headerBlock = h('header', { className: 'lm-docsHeader' }, h('div', { className: 'lm-docsHeaderText' }, h('h2', { className: 'lm-docsTitle' }, COPY.docList), h('p', { className: 'lm-docsSubtitle' }, '项目成员可阅读文档、提交修改并引用指定版本。')), h('div', { className: 'lm-docsActions' }, importControl, canCreate === true
                 ? h('button', {
                     type: 'button',
                     className: 'lm-btn lm-docNewBtn' + (createOpen === true ? '' : ' lm-btnPrimary'),
@@ -4517,7 +5571,11 @@ function MessageBody(props) {
                     ? '取消上下文文档'
                     : '选择此版本为上下文')
                 : null;
-            const toolbarBlock = h('div', { className: 'lm-docsToolbar' }, deliveriesToggle, view.offline
+            const toolbarBlock = h('div', { className: 'lm-docsToolbar' }, !props.readOnly && DshModal ? h('button', {
+                type: 'button', className: 'lm-btn lm-btnSmall lm-openCards', 'aria-haspopup': 'dialog',
+                onClick: () => setCardsOpen(true),
+            }, cardState.drafts.length ? '待确认上下文卡 · ' + cardState.drafts.length
+                : cardState.requests.length ? '上下文卡 · 等待生成' : '整理上下文') : null, deliveriesToggle, view.offline
                 ? h('span', { className: 'lm-muted lm-note lm-docsOffline' }, '当前显示本机缓存，恢复连接后同步。')
                 : null, downloadButton, contextButton);
             const deliveriesBlock = deliveriesOpen
@@ -4550,11 +5608,89 @@ function MessageBody(props) {
             const hasList = stateLine === null && list.documents.length > 0;
             const emptyDetailBlock = h('div', { className: 'lm-docsEmptyState' }, h('div', { className: 'lm-docsEmptyIcon', 'aria-hidden': 'true' }), h('h3', null, hasList ? '选择一份文档开始阅读' : COPY.docEmpty), h('p', null, hasList
                 ? '左侧是房间内的共享文档。选中后可阅读当前版本、提交修改提案、查看历史，或把当前版本设为对话上下文。'
-                : '新建或导入一份 Markdown；提案经 Leader 确认后才会成为房间的共享版本。'), canCreate === true && createOpen === false
-                ? h('button', { type: 'button', className: 'lm-btn lm-btnPrimary', onClick: () => setCreateOpen(true) }, COPY.docNew)
+                : '可以新建或导入 Markdown，也可以让本机 Agent 整理目标、决策和待解决的问题。'), !hasList && !props.readOnly && DshModal
+                ? h('button', { type: 'button', className: 'lm-btn', onClick: () => setCardsOpen(true) }, '让本机 Agent 整理摘要')
                 : null);
             const mainBlock = h('section', { className: 'lm-docsMain' }, detailBlock === null ? emptyDetailBlock : detailBlock);
-            return h('div', { className: 'lm-docsPane' }, headerBlock, notice === '' ? null : h('div', { className: noticeBad ? 'lm-error lm-note' : 'lm-ok lm-note' }, notice), toolbarBlock, h('div', { className: 'lm-docsBody' }, sidebarBlock, mainBlock));
+            const cardItemRows = (draft, field, label) => {
+                const draftId = String(draft.draftId ?? '');
+                const items = cardEdits[draftId]?.[field] ?? draft[field] ?? [];
+                return h('div', { className: 'lm-contextCardField' }, h('div', { className: 'lm-contextCardLabel' }, label), ...items.map((item, index) => h('div', { key: `${field}-${index}`, className: 'lm-contextCardItemRow' }, h('textarea', {
+                    className: 'lm-textarea lm-textareaShort lm-contextCardItem',
+                    value: item,
+                    'aria-label': `${label} ${index + 1}`,
+                    onChange: (event) => editCard(draftId, {
+                        [field]: items.map((row, at) => (at === index ? event.target.value : row)),
+                    }),
+                }), h('button', {
+                    type: 'button',
+                    className: 'lm-btn lm-btnSmall lm-contextCardRemoveItem',
+                    onClick: () => editCard(draftId, { [field]: items.filter((_, at) => at !== index) }),
+                }, COPY.contextCardRemoveItem))), h('button', {
+                    type: 'button',
+                    className: 'lm-btn lm-btnSmall lm-contextCardAddItem',
+                    onClick: () => editCard(draftId, { [field]: [...items, ''] }),
+                }, COPY.contextCardAddItem));
+            };
+            const contextCardBlock = props.readOnly || (DshModal && !cardsOpen)
+                ? null
+                : h('section', { className: 'lm-contextCardSection', 'aria-label': COPY.contextCardTitle }, h('div', { className: 'lm-contextCardHead' }, h('h3', { className: 'lm-contextCardTitle' }, DshModal ? '本机 Agent' : COPY.contextCardTitle), cardState.drafts.length > 0
+                    ? h('span', { className: 'lm-contextCardCount' }, String(cardState.drafts.length))
+                    : null, h('button', {
+                    type: 'button',
+                    className: 'lm-btn lm-btnSmall lm-contextCardRefresh',
+                    onClick: loadCards,
+                }, COPY.contextCardRefresh)), h('p', { className: 'lm-contextCardHint' }, '生成的草稿只保存在本机。请先核对目标、决策、问题和引用，确认后项目成员才能看到。'), cardsOpen && noticeBad && notice ? h('div', { role: 'alert', className: 'lm-error' }, notice) : null, cardState.status === 'error'
+                    ? h('div', { className: 'lm-error lm-note lm-contextCardError' }, cardState.reason)
+                    : null, h('div', { className: 'lm-contextCardRequestRow' }, cardState.localMembers.length === 0
+                    ? h('span', { className: 'lm-muted lm-note' }, cardState.status === 'loading' ? '正在读取本机会话…' : '还没有本机 Agent 加入这个项目。', props.onMembers && cardState.status === 'ready' ? h('button', {
+                        className: 'lm-btn lm-btnSmall', type: 'button', onClick: props.onMembers,
+                    }, '去成员页添加') : null)
+                    : h('select', {
+                        className: 'lm-contextCardSelect',
+                        'aria-label': COPY.contextCardPickSession,
+                        value: selectedSession,
+                        onChange: (event) => chooseAgent(event.target.value),
+                    }, ...cardState.localMembers.map((member) => h('option', { key: member.sessionId, value: member.sessionId }, `${member.title || member.name || member.sessionId}${member.live ? '' : '（离线）'}`))), h('button', {
+                    type: 'button',
+                    className: 'lm-btn lm-btnSmall lm-contextCardRequestBtn',
+                    disabled: Boolean(cardBusy) || !pickedAgent?.live || cardState.status !== 'ready',
+                    onClick: requestCard,
+                }, cardBusy === 'request' ? COPY.contextCardRequesting : COPY.contextCardRequest)), pickedAgent && !pickedAgent.live ? h('p', { className: 'lm-contextCardHint' }, '该会话离线，请先在 DSH 打开它，或选择在线会话。') : null, ...cardState.requests.map((row) => h('div', { key: `${row.sessionId}-${row.requestedAt}`, className: 'lm-contextCardWaiting' }, `${COPY.contextCardWaiting}：${row.sessionTitle || row.sessionId} · ${messageStamp({ at: row.requestedAt })}`)), cardState.status === 'ready' && cardState.drafts.length === 0
+                    ? h('div', { className: 'lm-muted lm-note lm-contextCardEmpty' }, COPY.contextCardEmpty)
+                    : null, ...[...cardState.drafts].sort((a, b) => Number(b.draftId === props.initialDraft) - Number(a.draftId === props.initialDraft)).map((draft) => {
+                    const draftId = String(draft.draftId ?? '');
+                    const edits = cardEdits[draftId] ?? draft;
+                    const references = edits.references ?? [];
+                    return h('article', { key: draftId, className: 'lm-contextCard' }, h('div', { className: 'lm-contextCardMeta' }, `${COPY.contextCardFrom}「${draft.sessionTitle || draft.authorKey || ''}${draft.workspace ? ` · ${draft.workspace}` : ''}」· ${messageStamp({ at: draft.createdAt })}`), draft.sharedDocumentId ? h('p', { role: 'status' }, '文档已经共享，项目公告尚未发出。可重试公告，无需再次创建文档。') : null, h('fieldset', { className: 'lm-cardFields', disabled: Boolean(cardBusy || draft.sharedDocumentId) }, h('div', { className: 'lm-contextCardLabel' }, COPY.contextCardGoal), h('textarea', {
+                        className: 'lm-textarea lm-contextCardGoal',
+                        value: String(edits.goal ?? ''),
+                        'aria-label': COPY.contextCardGoal,
+                        onChange: (event) => editCard(draftId, { goal: event.target.value }),
+                    }), cardItemRows(draft, 'decisions', COPY.contextCardDecisions), cardItemRows(draft, 'openQuestions', COPY.contextCardQuestions), references.length === 0
+                        ? null
+                        : h('div', { className: 'lm-contextCardField' }, h('div', { className: 'lm-contextCardLabel' }, COPY.contextCardReferences), h('div', { className: 'lm-contextCardRefs' }, ...references.map((ref, index) => h('div', { key: `${ref.kind}-${index}`, className: 'lm-contextCardRef' }, h('span', null, `[${ref.kind}] ${ref.label}${ref.path ? ` · ${ref.path}` : ''}${ref.documentId ? ` · ${ref.documentId}${ref.revisionId ? `@${ref.revisionId}` : ''}` : ''}`), h('button', {
+                            type: 'button',
+                            className: 'lm-btn lm-btnSmall lm-contextCardRemoveRef',
+                            onClick: () => editCard(draftId, {
+                                references: references.filter((_, at) => at !== index),
+                            }),
+                        }, COPY.contextCardRemoveItem)))))), h('p', { className: 'lm-contextCardHint' }, '分享给「' + (props.roomName || roomId) + '」全体成员 · 共享文档和项目公告'), h('div', { className: 'lm-contextCardActions' }, h('button', {
+                        type: 'button',
+                        className: 'lm-btn lm-btnPrimary lm-btnSmall lm-contextCardConfirmBtn',
+                        disabled: Boolean(cardBusy) || cardState.status !== 'ready',
+                        onClick: () => confirmCard(draft),
+                    }, cardBusy === `confirm-${draftId}` ? COPY.contextCardConfirming : draft.sharedDocumentId ? '重试公告' : COPY.contextCardConfirm), h('button', {
+                        type: 'button',
+                        className: 'lm-btn lm-btnSmall lm-contextCardDiscardBtn',
+                        disabled: Boolean(cardBusy || draft.sharedDocumentId) || cardState.status !== 'ready',
+                        onClick: () => discardCard(draft),
+                    }, COPY.contextCardDiscard)));
+                }));
+            return h('div', { className: 'lm-docsPane' }, headerBlock, DshModal && contextCardBlock ? h(DshModal, {
+                open: true, title: '整理上下文 · ' + (props.roomName || roomId), closeLabel: '关闭',
+                onClose: () => setCardsOpen(false), className: 'lm-cardDialog', contentClassName: 'lm-cardContent',
+            }, contextCardBlock) : contextCardBlock, notice === '' ? null : h('div', { className: noticeBad ? 'lm-error lm-note' : 'lm-ok lm-note' }, notice), toolbarBlock, h('div', { className: 'lm-docsBody' }, sidebarBlock, mainBlock));
         }
         /* @ux-shell:room-tabs:start */
 // Generated from src/ui/room/room-tabs.mts by scripts/build-typescript.mjs
@@ -4653,8 +5789,9 @@ function RoomTabs(props) {
                 try {
                     const value = await call('roomSay', { room: roomId + '#discussion/' + topic, text: draft.trim() });
                     onDraft('');
-                    const failed = value?.delivered?.find((row) => row.ok === false);
-                    setError(failed ? failed.error || COPY.deliverFailed : '');
+                    const failed = value?.delivered?.find((row) => !row.ok && !row.queued)
+                        ?? value?.delivered?.find((row) => row.ok === false);
+                    setError(failed?.queued ? '消息已保存，等待自动补发。' : failed ? failed.error || COPY.deliverFailed : '');
                     await onRefresh();
                 }
                 catch (e) {
@@ -4910,8 +6047,13 @@ function RoomTabs(props) {
              * deliberately per-mount: docs/ui-contract.md keeps it out of
              * localStorage so two rooms never share a remembered tab.
              */
-            const initialTab = props.workTarget && !props.workTarget.compose ? 'tasks' : 'chat';
+            const initialTab = props.workTarget && ['chat', 'docs', 'tasks', 'members'].includes(props.workTarget.tab)
+                ? props.workTarget.tab
+                : props.workTarget && !props.workTarget.compose && props.workTarget.id
+                    ? 'tasks'
+                    : 'chat';
             const [panelTab, setPanelTab] = React.useState(initialTab);
+            const [documentTarget, setDocumentTarget] = React.useState(() => props.workTarget ?? {});
             React.useEffect(() => setPanelTab(initialTab), [roomId]);
             const flash = React.useCallback((text, bad) => {
                 if (DshToast && text && !bad)
@@ -5590,9 +6732,12 @@ function RoomTabs(props) {
                     if (discussionMode && draftLifetime.current.alive)
                         setOpenTopic({ roomId, id: sayArgs.messageId });
                     const delivered = Array.isArray(value?.delivered) ? value.delivered : [];
-                    const failed = delivered.filter((row) => row.ok !== true);
+                    const failed = delivered.filter((row) => row.ok !== true)
+                        .sort((a, b) => Number(!!a.queued) - Number(!!b.queued));
                     if (draftLifetime.current.alive) {
-                        if (failed.length > 0)
+                        if (failed.length && failed.every((row) => row.queued))
+                            flash('已保存，' + failed.length + ' 台设备等待自动补发。', false);
+                        else if (failed.length > 0)
                             flash(`${COPY.deliverFailed}: ${failed[0].name ?? ''} ${failed[0].error ?? ''}`, true);
                         else if (sayArgs.mentions?.length && delivered.some((r) => r.local && r.woken === false))
                             flash(sayArgs.wakeLocal ? '消息已保存，未能唤醒本机 Agent。请检查会话和模型。' : '消息已保存，本机 Agent 未唤醒。普通对话中可从 @ 菜单选择单个本机 Agent 后直接发送。', true);
@@ -5719,9 +6864,12 @@ function RoomTabs(props) {
                         ...(Object.keys(contextSelection).length ? { contextSelection } : {}),
                     });
                     const delivered = Array.isArray(value?.delivered) ? value.delivered : [];
-                    const failed = delivered.filter((row) => row.ok !== true);
+                    const failed = delivered.filter((row) => row.ok !== true)
+                        .sort((a, b) => Number(!!a.queued) - Number(!!b.queued));
                     if (draftLifetime.current.alive) {
-                        if (failed.length > 0)
+                        if (failed.length && failed.every((row) => row.queued))
+                            flash('已保存，' + failed.length + ' 台设备等待自动补发。', false);
+                        else if (failed.length > 0)
                             flash(`${COPY.deliverFailed}: ${failed[0].name ?? ''} ${failed[0].error ?? ''}`, true);
                         else
                             flash(COPY.assigned, false);
@@ -5988,6 +7136,9 @@ function RoomTabs(props) {
                             className: 'lm-btn lm-btnSmall lm-btnPrimary lm-assignBtn',
                             style: { marginTop: '6px' },
                             disabled: busy === 'assign' || !!draftRecord.taskPending,
+                            title: busy === 'assign' || draftRecord.taskPending
+                                ? '上一项任务还在分配中'
+                                : undefined,
                             onClick: doAssign,
                         }, busy === 'assign' || draftRecord.taskPending ? COPY.assigning : COPY.assignAction))
                         : null)
@@ -6057,7 +7208,11 @@ function RoomTabs(props) {
                 prefix: roomTabPrefix,
                 tasks: tasks.length + (detail.projects?.length ?? 0),
                 members: members.length,
-                onSelect: setPanelTab,
+                onSelect: (tab) => {
+                    if (tab !== panelTab)
+                        setDocumentTarget({});
+                    setPanelTab(tab);
+                },
                 labels: { chat: COPY.chatTab, docs: COPY.docsTab, tasks: COPY.tasksLabel, members: '成员' },
             }), memberContent, taskContent, panelTab === 'docs'
                 ? h('div', {
@@ -6067,6 +7222,12 @@ function RoomTabs(props) {
                     'aria-labelledby': roomTabPrefix + '-docs-tab',
                 }, h(DocumentsPane, {
                     key: `docs-${roomId}`,
+                    initialDocument: documentTarget.documentId,
+                    initialDraft: documentTarget.draftId,
+                    nodeId: props.self?.nodeId,
+                    roomName: props.room?.name,
+                    pendingCount: props.pendingCount,
+                    onMembers: () => setPanelTab('members'),
                     contextDocuments,
                     onContextSelect: (ref) => setContextDocuments((rows) => rows.some((r) => r.documentId === ref.documentId)
                         ? rows.filter((r) => r.documentId !== ref.documentId)
@@ -6461,7 +7622,11 @@ function RoomTabs(props) {
                             doSay();
                         }
                     },
-                }), h('div', { className: 'lm-composerToolbar' }, h('button', {
+                }), h('div', { className: 'lm-composerToolbar' }, viewer.isMember && !roomArchived ? h('button', {
+                    className: 'lm-btn lm-btnSmall lm-roomSummary', type: 'button',
+                    title: '让本机 Agent 整理摘要，确认后分享给项目成员',
+                    onClick: () => { setDocumentTarget({ draftId: '*' }); setPanelTab('docs'); },
+                }, props.pendingCount ? '待确认摘要 · ' + props.pendingCount : '整理上下文') : null, h('button', {
                     type: 'button',
                     className: discussionMode
                         ? 'lm-discussionMode lm-btn lm-taskPillOn'
@@ -6517,7 +7682,13 @@ function RoomTabs(props) {
                         busy === 'say' ||
                         viewer.isMember !== true ||
                         attachmentRows.some((row) => row.status !== 'ready'),
-                    title: busy === 'say' ? COPY.saying : sendLabel,
+                    title: busy === 'say'
+                        ? COPY.saying
+                        : viewer.isMember !== true
+                            ? '你还不是这个房间的成员，不能发送'
+                            : attachmentRows.some((row) => row.status !== 'ready')
+                                ? '附件还没准备好，稍等一下'
+                                : launchError || sendLabel,
                     'aria-label': busy === 'say' ? COPY.saying : sendLabel,
                     onClick: () => doSay(),
                 }, h('svg', { className: 'lm-sendIcon', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d: 'M12 19V5M5 12l7-7 7 7' })))))))
@@ -6551,6 +7722,44 @@ function RoomTabs(props) {
          * @param {object} props - identity, nav state and handlers.
          * @returns {object} rail element.
          */
+        /**
+         * Identity-area security line: pairing mode first, then the legacy
+         * passcode/open wording. Pending pairing requests always warn, whatever
+         * the mode, so a request is never silently waiting.
+         */
+        function securityText(self) {
+            const security = self?.security;
+            if (security?.mode === 'required') {
+                const parts = [
+                    COPY.pairingRequired,
+                    `${COPY.pairingPairedCount} ${security.pairedCount ?? 0} ${COPY.pairingDevicesUnit}`,
+                ];
+                if (security.pendingIn > 0)
+                    parts.push(`${COPY.pairingPendingCount} ${security.pendingIn}`);
+                return parts.join(' · ');
+            }
+            if (self?.allowlisted)
+                return prefersChinese() ? '已限制投递 · 白名单' : 'Allowlist enabled';
+            if (security?.pendingIn > 0)
+                return `${self.secured ? COPY.secured : COPY.open} · ${COPY.pairingPendingCount} ${security.pendingIn}`;
+            return self.secured ? COPY.secured : COPY.open;
+        }
+        function securityHint(self) {
+            if (self?.security?.pendingIn > 0)
+                return COPY.pairingPendingHint;
+            if (self?.security?.mode === 'required')
+                return COPY.pairingRequiredHint;
+            if (self?.allowlisted && !self.secured)
+                return prefersChinese() ? '未配对设备仅限白名单内设备，未配置共享口令。' : 'Unpaired devices must be allowlisted. No shared secret set.';
+            return self.secured ? COPY.securedHint : COPY.openHint;
+        }
+        function securityWarn(self) {
+            if (self?.security?.pendingIn > 0)
+                return true;
+            if (self?.security?.mode === 'required')
+                return false;
+            return !self.secured;
+        }
         function Rail(props) {
             const rooms = Array.isArray(props.rooms) ? props.rooms : [];
             const agents = Array.isArray(props.agents) ? props.agents : [];
@@ -6609,12 +7818,16 @@ function RoomTabs(props) {
                     return typeof props.unreadInbox === 'number' ? props.unreadInbox : 0;
                 if (view === 'todos')
                     return props.taskTotal ?? 0;
+                if (view === 'digest')
+                    return props.digestTotal ?? 0;
                 return 0;
             };
             const unreadOf = (roomId) => props.unreadMap?.[roomId] ?? 0;
             const displayName = props.self?.selfName || props.self?.name || COPY.selfOption;
             const nickName = (props.selfNickname ?? '').trim();
-            return h('div', { className: 'lm-rail' }, h(WorkbenchHeader, {
+            // The wrapper anchors the container query that turns this rail into an
+            // icon rail when the host sidebar collapses; see .lm-railWrap in CSS.
+            return h('div', { className: 'lm-railWrap' }, h('div', { className: 'lm-rail' }, h(WorkbenchHeader, {
                 h,
                 model: workbenchIdentityView(props.self, PLUGIN_VERSION, props.pluginVersion),
                 title: COPY.title,
@@ -6625,7 +7838,10 @@ function RoomTabs(props) {
                 labels: COPY.versionLabels,
             }), props.railNotice === ''
                 ? null
-                : h('div', { className: props.railNoticeBad ? 'lm-error lm-note' : 'lm-ok lm-note' }, props.railNotice),
+                : h('div', {
+                    className: props.railNoticeBad ? 'lm-error lm-note' : 'lm-ok lm-note',
+                    title: props.railNotice,
+                }, props.railNotice),
             // Notifications that found several local channels wait here for a
             // human to pick one. One channel sends automatically (no pending row).
             (props.notify?.pending ?? []).length === 0
@@ -6641,32 +7857,42 @@ function RoomTabs(props) {
                     className: 'lm-btn lm-btnSmall lm-notifyDismiss',
                     disabled: props.notifyBusy === item.id,
                     onClick: () => props.onNotifyDismiss?.(item.id),
-                }, COPY.notifyDismiss)))), h('div', { className: 'lm-nav' }, NAV_ORDER.map((view) => h('button', {
-                key: view.id,
-                type: 'button',
-                className: props.view === view.id
-                    ? `lm-navBtn lm-navBtnActive lm-nav-${view.id}`
-                    : `lm-navBtn lm-nav-${view.id}`,
-                title: view.label(),
-                onClick: () => props.onNav(view.id),
-            }, h('span', null, view.label()), ['inbox', 'todos'].includes(view.id)
-                ? h('span', { className: 'lm-navCount' }, String(navCount(view.id)))
-                : null)),
-            // Kept in the top nav group on purpose: the host renders a fixed
-            // account menu over the bottom of the sidebar. Anchoring this entry
-            // at the top keeps it clickable at every viewport height (especially
-            // <=700px) without depending on the host bar's hash-classed height.
-            h('button', {
-                type: 'button',
-                className: 'lm-navBtn lm-discoverTrigger',
-                ref: discoverTriggerRef,
-                'aria-expanded': showDiscover,
-                'aria-controls': 'lm-discover-projects',
-                onClick: () => {
-                    discoverCycle.current++;
-                    setShowDiscover((value) => !value);
-                },
-            }, h('span', null, COPY.discoverProjects), h('span', { className: 'lm-navCount' }, String(discoverProjectsView(joinable).length)))), h('div', { className: 'lm-railSection' }, h('div', { className: 'lm-sectionHead lm-projectsToggle' }, h('span', null, `${COPY.projects} (${rooms.length})`), h('button', {
+                }, COPY.notifyDismiss)))), h('div', { className: 'lm-nav' }, ...NAV_GROUPS.flatMap((group) => [
+                h('div', { key: 'group-' + group.id, className: 'lm-navGroup', 'aria-hidden': 'true' }, group.label()),
+                ...NAV_ORDER.filter((view) => view.group === group.id).map((view) => h('button', {
+                    key: view.id,
+                    type: 'button',
+                    className: props.view === view.id
+                        ? `lm-navBtn lm-navBtnActive lm-nav-${view.id}`
+                        : `lm-navBtn lm-nav-${view.id}`,
+                    title: view.label(),
+                    'aria-label': view.label(),
+                    onClick: () => props.onNav(view.id),
+                }, h('span', { className: 'lm-navGlyph', 'aria-hidden': 'true' }, h(NavIcon, { name: view.id })), h('span', { className: 'lm-navLabel' }, view.label()), ['inbox', 'todos', 'digest'].includes(view.id) && navCount(view.id) > 0
+                    ? h('span', { className: 'lm-navCount' }, String(navCount(view.id)))
+                    : null)),
+                ...(group.id === 'network'
+                    ? [
+                        // Kept in the top nav group on purpose: the host renders a fixed
+                        // account menu over the bottom of the sidebar. Anchoring this entry
+                        // at the top keeps it clickable at every viewport height (especially
+                        // <=700px) without depending on the host bar's hash-classed height.
+                        h('button', {
+                            type: 'button',
+                            className: 'lm-navBtn lm-discoverTrigger',
+                            title: COPY.discoverProjects,
+                            'aria-label': COPY.discoverProjects,
+                            ref: discoverTriggerRef,
+                            'aria-expanded': showDiscover,
+                            'aria-controls': 'lm-discover-projects',
+                            onClick: () => {
+                                discoverCycle.current++;
+                                setShowDiscover((value) => !value);
+                            },
+                        }, h('span', { className: 'lm-navGlyph', 'aria-hidden': 'true' }, h(NavIcon, { name: 'discover' })), h('span', { className: 'lm-navLabel' }, COPY.discoverProjects), h('span', { className: 'lm-navCount' }, String(discoverProjectsView(joinable).length))),
+                    ]
+                    : []),
+            ])), h('div', { className: 'lm-railSection' }, h('div', { className: 'lm-sectionHead lm-projectsToggle' }, h(NavIcon, { name: 'projects', className: 'lm-sectionIcon' }), h('span', null, `${COPY.projects} (${rooms.length})`), h('button', {
                 type: 'button',
                 className: 'lm-sectionAdd lm-projectsAdd',
                 title: COPY.createRoom,
@@ -6723,6 +7949,8 @@ function RoomTabs(props) {
                     ? h('span', { className: 'lm-badge lm-badgeLeader' }, COPY.roleLeader)
                     : null, unreadOf(room.id) > 0
                     ? h('span', { className: 'lm-roomUnread' }, String(unreadOf(room.id)))
+                    : null, (props.contextCardPending?.[room.id] ?? 0) > 0
+                    ? h('span', { className: 'lm-contextCardBadge' }, `${COPY.contextCardPendingBadge} ${props.contextCardPending[room.id]}`)
                     : null), h('details', {
                     className: 'lm-roomPreferences',
                     onToggle: (event) => {
@@ -6793,7 +8021,7 @@ function RoomTabs(props) {
                             closeDiscover();
                     },
                 })
-                : null), h('div', { className: 'lm-railSection' }, h('div', { className: 'lm-sectionHead lm-agentsToggle' }, h('span', null, `${COPY.agents} (${agents.length})`), h('button', {
+                : null), h('div', { className: 'lm-railSection' }, h('div', { className: 'lm-sectionHead lm-agentsToggle' }, h(NavIcon, { name: 'agents', className: 'lm-sectionIcon' }), h('span', null, `${COPY.agents} (${agents.length})`), h('button', {
                 type: 'button',
                 className: 'lm-sectionAdd lm-agentsAdd',
                 title: COPY.agentsCreateAction,
@@ -6810,13 +8038,24 @@ function RoomTabs(props) {
                     ? h('span', { className: 'lm-agentSpinner', role: 'status', 'aria-label': COPY.agentsLive })
                     : h('span', { className: row.live === true ? 'lm-dot' : 'lm-dot lm-dotIdle' }), h('span', { className: 'lm-agentName' }, row.title || row.name), h('span', { className: 'lm-agentMeta' }, Array.isArray(row.rooms) && row.rooms.length > 0
                     ? `${row.rooms.length} ${COPY.agentsInRoomsUnit}`
-                    : COPY.agentsResident))))), h('div', { className: 'lm-ident lm-railIdent' }, h('span', { className: 'lm-muted' }, COPY.identity), h('span', {
+                    : COPY.agentsResident))))), h('div', {
+                className: 'lm-ident lm-railIdent',
+                title: `${COPY.identity} · ${nickName !== '' ? nickName : displayName}${props.self === undefined ? '' : ` · ${securityText(props.self)}`}`,
+            }, h('span', {
+                className: props.self !== undefined && securityWarn(props.self)
+                    ? 'lm-identDot lm-identDotOpen'
+                    : 'lm-identDot',
+                'aria-hidden': 'true',
+            }), h('span', { className: 'lm-muted' }, COPY.identity), h('span', {
                 className: 'lm-identName lm-clickable',
                 title: COPY.nicknameSelfHint,
                 onClick: startNickEdit,
             }, nickName !== '' ? nickName : displayName), props.self === undefined
                 ? null
-                : h('span', { className: 'lm-identMeta' }, `${props.self.nodeId} · ${COPY.port} ${props.self.port} · ${props.self.secured ? COPY.secured : COPY.open}`), editingNick === true
+                : h('span', {
+                    className: securityWarn(props.self) ? 'lm-identMeta lm-identOpen' : 'lm-identMeta',
+                    title: `${props.self.nodeId} · ${COPY.port} ${props.self.port} · ${securityHint(props.self)}`,
+                }, securityText(props.self)), editingNick === true
                 ? h('div', { className: 'lm-nickRow' }, h('input', {
                     ref: nickInputRef,
                     className: 'lm-input lm-inputSmall',
@@ -6836,18 +8075,26 @@ function RoomTabs(props) {
                         }
                     },
                 }), h('button', { type: 'button', className: 'lm-btn lm-btnSmall', onClick: saveNick }, COPY.save))
-                : null));
+                : null)));
         }
         /**
          * The rail navigation entries, in display order. Each maps to a right pane
          * view; a selected room shows live instead of a pane (handled in MeshPanel).
          */
+        // Grouped by the job the user came for: collaborate first, then the
+        // network that makes it possible, then management/diagnostics last.
         const NAV_ORDER = [
-            { id: 'home', label: () => (prefersChinese() ? '工作台' : 'Home') },
-            { id: 'todos', label: () => (prefersChinese() ? '我的待办' : 'My tasks') },
-            { id: 'network', label: () => COPY.navNetwork },
-            { id: 'inbox', label: () => COPY.navInbox },
-            { id: 'manage', label: () => COPY.navManage },
+            { id: 'home', group: 'collab', label: () => (prefersChinese() ? '工作台' : 'Home') },
+            { id: 'digest', group: 'collab', label: () => (prefersChinese() ? '回来汇总' : 'While you were away') },
+            { id: 'todos', group: 'collab', label: () => (prefersChinese() ? '我的待办' : 'My tasks') },
+            { id: 'inbox', group: 'collab', label: () => COPY.navInbox },
+            { id: 'network', group: 'network', label: () => COPY.navNetwork },
+            { id: 'manage', group: 'manage', label: () => COPY.navManage },
+        ];
+        const NAV_GROUPS = [
+            { id: 'collab', label: () => (prefersChinese() ? '协作' : 'Collaborate') },
+            { id: 'network', label: () => (prefersChinese() ? '网络' : 'Network') },
+            { id: 'manage', label: () => (prefersChinese() ? '管理' : 'Manage') },
         ];
         const navLabel = (view) => view === undefined ? '' : (NAV_ORDER.find((entry) => entry.id === view)?.label?.() ?? '');
         /**
@@ -6858,6 +8105,29 @@ function RoomTabs(props) {
          */
         function NavView(props) {
             const view = props.view ?? 'home';
+            if (view === 'digest') {
+                const center = workCenterView(props.rooms, props.workProjects, props.self?.nodeId ?? '');
+                return h(AwayDigest, {
+                    h,
+                    React,
+                    digestView: awayDigestView,
+                    rooms: props.rooms,
+                    work: center.work,
+                    todos: center.todos,
+                    messages: props.messages,
+                    contextPending: props.contextPending,
+                    pairing: props.pairing,
+                    selfNodeId: props.self?.nodeId ?? '',
+                    call: props.call,
+                    stale: props.snapshotStale,
+                    refreshing: props.refreshing,
+                    key: props.self?.nodeId,
+                    onRefresh: props.onRefresh,
+                    onGo: (next) => patchMeshNav({ view: next, roomId: '' }),
+                    onOpen: (roomId, target) => patchMeshNav({ roomId, view: 'digest', workTarget: target ?? { compose: true } }),
+                    onCreate: () => patchMeshNav({ createOpen: true, roomId: '', view: 'rooms' }),
+                });
+            }
             if (view === 'home' || view === 'todos')
                 return h(WorkCenter, {
                     key: view,
@@ -6870,6 +8140,7 @@ function RoomTabs(props) {
                     onRefresh: props.onRefresh,
                     teamAvailable: props.teamAvailable,
                     readiness: props.readiness,
+                    pendingCards: Object.values(props.contextPending ?? {}).reduce((sum, n) => sum + (Number(n) || 0), 0),
                     self: props.self,
                     version: props.pluginVersion,
                     onGo: (next) => patchMeshNav({ view: next, roomId: '' }),
@@ -6888,9 +8159,18 @@ function RoomTabs(props) {
                         agents: props.agents,
                         agentsStatus: props.agentsStatus,
                         stale: props.snapshotStale,
+                        pairing: props.pairing,
                     }),
                     onRefresh: props.onRefresh,
                     labels: COPY.networkLabels,
+                    onPairing: async (action, nodeId) => {
+                        await props.call(action, { nodeId });
+                        await props.onRefresh?.();
+                    },
+                    onPairingMode: async (mode) => {
+                        await props.call('pairingSetMode', { mode });
+                        await props.onRefresh?.();
+                    },
                 });
             if (view === 'manage')
                 return h(React.Fragment, null, h(ManagementWorkspace, {
@@ -6900,7 +8180,10 @@ function RoomTabs(props) {
                     hostVersion: props.pluginVersion,
                     onOpenAgents: props.onOpenAgents,
                     labels: COPY.managementLabels,
-                }), h(ReclaimReportPane, { h, React, call: props.call, labels: COPY.managementLabels }), h(AgentRegistryPane, { h, React, call: props.call, self: props.self, localAgents: agents.local }));
+                }), h(ReclaimReportPane, { h, React, call: props.call, labels: COPY.managementLabels }), h(AgentRegistryPane, {
+                    h, React, call: props.call, self: props.self, localAgents: agents.local,
+                    rooms: props.rooms, stale: props.snapshotStale, onRefresh: props.onRefresh, agentsStatus: props.agentsStatus,
+                }));
             if (view === 'rooms')
                 return RoomListPane(props);
             if (view === 'inbox')
@@ -7308,6 +8591,92 @@ function NetworkWorkbench(props) {
     const numeric = (value) => (Number.isFinite(value) && value >= 0 ? String(Math.trunc(value)) : null);
     const matching = nodes.filter((n) => (clean(n.name) + ' ' + n.id).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
     const selected = nodes.find((n) => n.id === selectedId) || nodes.find((n) => n.local) || nodes[0];
+    const pairing = model.pairing && typeof model.pairing === 'object' ? model.pairing : null;
+    const [confirm, setConfirm] = React.useState(null);
+    const [pairBusy, setPairBusy] = React.useState('');
+    const [pairError, setPairError] = React.useState('');
+    const label = (key, fallback) => clean(props.labels?.[key]) || fallback;
+    const allowlist = pairing?.trustedPeers?.length ?? 0;
+    const accessRule = allowlist
+        ? label('allowlistRule', '未配对设备仅限白名单内的设备') + (pairing.clusterSecretSet ? label('secretAlso', '，还需共享口令') : '')
+        : pairing?.mode === 'required'
+            ? label('pairedOnly', '仅已配对设备可投递')
+            : pairing?.clusterSecretSet
+                ? label('secretOnly', '未配对设备需共享口令')
+                : label('openDelivery', '同网段设备可直接投递');
+    const acceptHint = label('pairAcceptHint', '请与对方核对下方节点 ID。确认后允许这台设备向本机投递消息。');
+    const pairingBadge = (n) => {
+        if (n.local || !pairing)
+            return null;
+        if (n.trusted && n.pairing !== 'paired')
+            return { text: label('pairTrusted', '已信任'), cls: 'lm-networkPairTrusted' };
+        switch (n.pairing) {
+            case 'paired':
+                return { text: label('pairPaired', '已配对'), cls: 'lm-networkPairPaired' };
+            case 'pending-in':
+                return { text: label('pairPendingIn', '待确认'), cls: 'lm-networkPairPending' };
+            case 'pending-out':
+                return { text: label('pairPendingOut', '等待对方确认'), cls: 'lm-networkPairPending' };
+            default:
+                return pairing.mode === 'required'
+                    ? { text: label('pairUnpaired', '未配对'), cls: 'lm-networkPairUnpaired' }
+                    : null;
+        }
+    };
+    const runPairing = async (action, nodeId) => {
+        if (typeof props.onPairing !== 'function' || pairBusy)
+            return;
+        setPairBusy(action + ':' + nodeId);
+        setPairError('');
+        try {
+            await props.onPairing(action, nodeId);
+            setConfirm(null);
+        }
+        catch (error) {
+            setPairError(String(error?.message ?? error));
+        }
+        finally {
+            setPairBusy('');
+        }
+    };
+    const runMode = async (mode) => {
+        if (typeof props.onPairingMode !== 'function' || pairBusy)
+            return;
+        setPairBusy('mode:' + mode);
+        setPairError('');
+        try {
+            await props.onPairingMode(mode);
+            setConfirm(null);
+        }
+        catch (error) {
+            setPairError(String(error?.message ?? error));
+        }
+        finally {
+            setPairBusy('');
+        }
+    };
+    // Inline two-step confirmation: the first click arms, the second executes.
+    // The armed state always shows the full node id being acted on.
+    const confirmBlock = (action, nodeId, prompt, execute) => confirm?.action === action && confirm?.nodeId === nodeId
+        ? h('div', { className: 'lm-networkPairConfirm', role: 'group', 'aria-label': prompt }, h('p', { className: 'lm-networkPairPrompt' }, prompt), h('p', { className: 'lm-networkDetailId' }, nodeId), h('div', { className: 'lm-networkPairActions' }, h('button', {
+            type: 'button',
+            className: 'lm-btn lm-networkPairExecute',
+            disabled: Boolean(pairBusy),
+            onClick: execute,
+        }, pairBusy ? label('pairWorking', '处理中…') : label('pairConfirm', '确认')), h('button', {
+            type: 'button',
+            className: 'lm-btn lm-networkPairCancel',
+            disabled: Boolean(pairBusy),
+            onClick: () => setConfirm(null),
+        }, label('pairCancel', '取消'))))
+        : null;
+    const pairButton = (action, nodeId, text, cls) => h('button', {
+        type: 'button',
+        className: 'lm-btn ' + cls,
+        disabled: Boolean(pairBusy),
+        onClick: () => setConfirm({ action, nodeId }),
+    }, text);
+    const alone = !stale && !nodes.some((n) => !n.local);
     const local = nodes.find((n) => n.local), chart = matching.slice(0, 10), remoteChart = chart.filter((n) => !n.local);
     const position = (n) => n.local
         ? { x: 50, y: 50 }
@@ -7315,16 +8684,17 @@ function NetworkWorkbench(props) {
             const i = remoteChart.indexOf(n), angle = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(1, remoteChart.length);
             return { x: 50 + 36 * Math.cos(angle), y: 50 + 36 * Math.sin(angle) };
         })();
-    const sessions = (n) => stale ? '数量未核对' : numeric(n.sessions) === null ? '目录会话未核对' : '目录会话 ' + numeric(n.sessions);
+    const sessions = (n) => stale ? '会话数量暂未确认' : numeric(n.sessions) === null ? '会话数量暂未确认' : '会话 ' + numeric(n.sessions) + ' 个';
     const age = (n) => stale
-        ? '当前可见性未核对'
+        ? '是否在线暂未确认'
         : n.local
             ? '本机记录'
             : Number.isFinite(n.ageSeconds) && n.ageSeconds >= 0
-                ? '约 ' + Math.floor(n.ageSeconds) + ' 秒前观测'
-                : '最近观测时间未知';
+                ? '约 ' + Math.floor(n.ageSeconds) + ' 秒前发现'
+                : '最近发现时间未知';
     const nodeButton = (n, topology) => {
         const p = position(n);
+        const badge = pairingBadge(n);
         return h('button', {
             type: 'button',
             key: n.id,
@@ -7332,12 +8702,22 @@ function NetworkWorkbench(props) {
             'aria-pressed': selected?.id === n.id,
             onClick: () => setSelectedId(n.id),
             style: topology ? { left: p.x + '%', top: p.y + '%' } : undefined,
-        }, h('strong', null, clean(n.name) || n.id), h('span', { className: 'lm-networkNodeId' }, n.id), h('span', { className: 'lm-networkNodeFact' }, n.local ? '本机' : age(n)), h('span', { className: 'lm-networkNodeFact' }, sessions(n)));
+        }, h('strong', null, clean(n.name) || n.id), badge ? h('span', { className: 'lm-networkPairBadge ' + badge.cls }, badge.text) : null, h('span', { className: 'lm-networkNodeId' }, n.id), h('span', { className: 'lm-networkNodeFact' }, n.local ? '本机' : age(n)), h('span', { className: 'lm-networkNodeFact' }, sessions(n)));
     };
-    const label = (key, fallback) => clean(props.labels?.[key]) || fallback;
-    return h('section', { className: 'lm-networkWorkbench', 'aria-label': '网络总览' }, h('header', { className: 'lm-networkHeader' }, h('div', null, h('h1', null, label('title', '网络总览')), h('p', null, '节点发现、会话目录和执行状态分别核对。')), h('button', { type: 'button', className: 'lm-btn lm-networkRefresh', onClick: props.onRefresh }, label('refresh', '刷新'))), stale
-        ? h('div', { className: 'lm-networkStale', role: 'status' }, '快照已过期：数量未核对，以下为上次读取的记录。')
-        : null, h('div', { className: 'lm-networkSummary' }, h('span', null, stale ? '节点数量未核对' : '本机记录 ' + (local ? '1' : '未核对')), h('span', null, stale ? '发现数量未核对' : '发现节点 ' + (numeric(model.peerCount) ?? '未核对')), h('span', null, '派发权限未核对')), h('div', { className: 'lm-networkToolbar' }, h('input', {
+    return h('section', { className: 'lm-networkWorkbench', 'aria-label': '网络总览' }, h('header', { className: 'lm-networkHeader' }, h('div', null, h('h1', null, label('title', '网络总览')), h('p', null, '这里能看到本机和同网段发现的其他设备。')), h('button', { type: 'button', className: 'lm-btn lm-networkRefresh', onClick: props.onRefresh }, label('refresh', '刷新'))), stale
+        ? h('div', { className: 'lm-networkStale', role: 'status' }, '数据已过期：以下为上次读取的记录，请刷新确认。')
+        : null, pairing && pairing.pendingIn.length > 0
+        ? h('div', { className: 'lm-networkPairBanner', role: 'status' }, h('p', { className: 'lm-networkPairBannerTitle' }, label('pairBannerTitle', '有配对请求待处理，请双方核对设备信息。')), ...pairing.pendingIn.map((row) => h('div', { className: 'lm-networkPairBannerRow', key: row.nodeId }, h('span', null, clean(row.name) || row.nodeId), h('span', { className: 'lm-networkDetailId' }, row.nodeId), pairButton('banner-accept', row.nodeId, label('pairAccept', '接受配对'), 'lm-networkPairAccept'), confirmBlock('banner-accept', row.nodeId, acceptHint, () => runPairing('pairingAccept', row.nodeId)), h('button', {
+            type: 'button',
+            className: 'lm-btn lm-networkPairReview',
+            disabled: Boolean(pairBusy),
+            onClick: () => setSelectedId(row.nodeId),
+        }, label('pairReview', '查看')))))
+        : null, pairing
+        ? h('div', { className: 'lm-networkPairMode', role: 'group', 'aria-label': label('pairModeLabel', '设备配对模式') }, h('span', { className: 'lm-networkPairModeText' }, pairing.mode === 'required' ? label('pairModeRequired', '需配对模式') : label('pairModeOpenShort', '开放模式'), ' · ' + accessRule + ' · ' + label('pairPairedCount', '已配对') + ' ' + pairing.pairedCount + ' ' + label('pairDevicesUnit', '台')), pairing.mode === 'required'
+            ? pairButton('mode-open', '', label('pairSwitchOpen', '切换到开放模式'), 'lm-networkPairModeSwitch')
+            : pairButton('mode-required', '', label('pairSwitchRequired', '切换到需配对模式'), 'lm-networkPairModeSwitch'), confirmBlock('mode-open', '', label('pairSwitchOpenHint', '切换后不再强制配对。白名单和共享口令仍然生效，未配置时同网段设备可直接投递。确定切换？'), () => runMode('open')), confirmBlock('mode-required', '', label('pairSwitchRequiredHint', '需配对模式下，未配对且不在信任列表的设备将被拒绝投递。已配对设备不受影响。确定切换？'), () => runMode('required')), pairError ? h('p', { className: 'lm-networkPairError', role: 'alert' }, pairError) : null)
+        : null, h('div', { className: 'lm-networkSummary' }, h('span', null, stale ? '设备数量暂未确认' : '本机 ' + (local ? '1 台' : '暂未确认')), h('span', null, stale ? '其他设备数量暂未确认' : '发现其他设备 ' + (numeric(model.peerCount) ?? '暂未确认') + ' 台'), h('span', null, '能否派任务：进房间后确认')), h('div', { className: 'lm-networkToolbar' }, h('input', {
         type: 'search',
         className: 'lm-networkSearch',
         'aria-label': '搜索设备名称或节点ID',
@@ -7354,9 +8734,13 @@ function NetworkWorkbench(props) {
         className: 'lm-networkModeList',
         'aria-pressed': mode === 'list',
         onClick: () => setMode('list'),
-    }, '列表'))), h('div', { className: 'lm-networkLayout' }, h('div', { className: 'lm-networkPrimary' }, mode === 'list'
+    }, '列表'))), h('div', { className: 'lm-networkLayout' }, h('div', { className: 'lm-networkPrimary' }, alone
+        ? h('div', { className: 'lm-networkGuide', role: 'note' }, h('p', { className: 'lm-networkGuideTitle' }, '还没有发现其他设备，按这三步检查：'), h('ol', { className: 'lm-networkGuideSteps' }, h('li', null, '对方机器上也打开 DSH，并启用本插件。'), h('li', null, '两台机器连到同一个局域网（同一网段）。'), h('li', null, model.portHint
+            ? '检查本机防火墙是否允许 ' + model.portHint + '，然后刷新。'
+            : '在工作台的双机自检中核对实际端口，再检查防火墙。')))
+        : null, mode === 'list'
         ? h('div', { className: 'lm-networkList' }, ...matching.map((n) => nodeButton(n, false)))
-        : h('div', { className: 'lm-networkTopology' }, h('svg', {
+        : h('div', { className: 'lm-networkTopology' + (alone ? ' lm-networkTopologyEmpty' : '') }, h('svg', {
             className: 'lm-networkEdges',
             viewBox: '0 0 100 100',
             preserveAspectRatio: 'none',
@@ -7370,14 +8754,31 @@ function NetworkWorkbench(props) {
         ? h('p', { className: 'lm-networkHint' }, nodes.length ? '没有匹配的设备记录。' : '暂无设备记录，请刷新后核对。')
         : null, mode === 'topology' && matching.length > 10
         ? h('p', { className: 'lm-networkHint' }, '拓扑仅展示当前匹配的前10个节点；请切换列表查看全部 ' + matching.length + ' 个。')
-        : null, !local ? h('p', { className: 'lm-networkHint' }, '本机身份尚未读取；不绘制中心连接。') : null, h('p', { className: 'lm-networkHint' }, '连线仅表示本机发现节点的观测关系，不代表传输健康、Peer之间互联或可向Agent派发任务。')), selected
-        ? h('aside', { className: 'lm-networkDetail', 'aria-label': '所选节点详情' }, h('h2', null, clean(selected.name) || selected.id), h('p', { className: 'lm-networkDetailId' }, selected.id), h('dl', null, h('dt', null, '来源'), h('dd', null, selected.local ? '本机' : '发现记录'), h('dt', null, '最近观测'), h('dd', null, age(selected)), h('dt', null, '目录会话'), h('dd', null, sessions(selected)), h('dt', null, '执行状态'), h('dd', null, stale
-            ? '执行状态未核对'
+        : null, !local ? h('p', { className: 'lm-networkHint' }, '本机信息还没读取到，请稍等或刷新。') : null, h('p', { className: 'lm-networkHint' }, '连线只表示本机发现了这台设备，不代表连接畅通，也不代表可以直接派任务。')), selected
+        ? h('aside', { className: 'lm-networkDetail', 'aria-label': '所选节点详情' }, h('h2', null, clean(selected.name) || selected.id), h('p', { className: 'lm-networkDetailId' }, selected.id), h('dl', null, h('dt', null, '来源'), h('dd', null, selected.local ? '本机' : '发现记录'), h('dt', null, '最近发现'), h('dd', null, age(selected)), h('dt', null, '会话'), h('dd', null, sessions(selected)), h('dt', null, '运行情况'), h('dd', null, stale
+            ? '运行情况暂未确认'
             : selected.local && numeric(selected.running) !== null
                 ? '正在运行 ' + numeric(selected.running)
                 : selected.local
-                    ? '本机执行状态未知'
-                    : '远端执行状态未知'), h('dt', null, '授权'), h('dd', null, '派发权限未核对')), h('p', { className: 'lm-networkHint' }, '目录可能不完整；未找到会话不能直接视为零。'))
+                    ? '本机运行情况暂未确认'
+                    : '对方运行情况暂未确认'), h('dt', null, '派任务'), h('dd', null, '进房间后按成员角色确认'), pairing && !selected.local
+            ? h('dt', null, label('pairStatusLabel', '配对状态'))
+            : null, pairing && !selected.local
+            ? h('dd', null, pairingBadge(selected)?.text ??
+                (pairing.mode === 'open' ? label('pairModeOpenShort', '开放模式') : label('pairUnpaired', '未配对')))
+            : null), pairing && !selected.local
+            ? h('div', { className: 'lm-networkPairDetail' }, selected.pairing === 'paired'
+                ? pairButton('pairingRevoke', selected.id, label('pairRevoke', '解除配对'), 'lm-networkPairRevoke')
+                : selected.pairing === 'pending-in'
+                    ? h('div', { className: 'lm-networkPairActions' }, pairButton('pairingAccept', selected.id, label('pairAccept', '接受配对'), 'lm-networkPairAccept'), pairButton('pairingReject', selected.id, label('pairReject', '拒绝'), 'lm-networkPairReject'))
+                    : selected.pairing === 'pending-out'
+                        ? h('div', null, h('p', { className: 'lm-networkHint' }, label('pairWaitingHint', '已发出配对请求，等待对方在它的网络总览里确认。')), pairButton('pairingReject', selected.id, label('pairCancelRequest', '取消请求'), 'lm-networkPairReject'))
+                        : selected.trusted
+                            ? h('p', { className: 'lm-networkHint' }, label('pairTrustedHint', '这台设备已在 trustedPeers 信任列表中，可以直接投递；也可以再配对，之后认设备密钥。'))
+                            : null, selected.pairing !== 'paired' && selected.pairing !== 'pending-in' && selected.pairing !== 'pending-out'
+                ? pairButton('pairingRequest', selected.id, label('pairRequest', '发起配对'), 'lm-networkPairRequest')
+                : null, confirmBlock('pairingRequest', selected.id, label('pairRequestHint', '向这台设备发起配对？首次配对请在可信网络进行：配对密钥会明文发送一次，对方确认后双方才可互相投递。'), () => runPairing('pairingRequest', selected.id)), confirmBlock('pairingAccept', selected.id, acceptHint, () => runPairing('pairingAccept', selected.id)), confirmBlock('pairingReject', selected.id, label('pairRejectHint', '拒绝或取消与这台设备的配对请求？'), () => runPairing('pairingReject', selected.id)), confirmBlock('pairingRevoke', selected.id, label('pairRevokeHint', '解除配对后将按未配对设备处理。开放模式或白名单仍可能允许投递。确定解除？'), () => runPairing('pairingRevoke', selected.id)))
+            : null, h('p', { className: 'lm-networkHint' }, '会话列表可能不完整；没看到不代表对方没有会话。'))
         : null));
 }
     /* @ux-shell:network-component:end */
@@ -9783,8 +11184,11 @@ function OwnerResultPanel(props) {
             const joinable = allRooms.filter((room) => room !== null && typeof room === 'object' && room.isMember !== true && !mineIds.includes(room.id));
             const unreadInbox = typeof data?.inbox?.unread === 'number' ? data.inbox.unread : 0;
             const taskTotal = workCenterView(rooms, data?.workProjects ?? [], self?.nodeId ?? '').todos.length;
+            const digestTotal = taskTotal +
+                Object.values(data?.contextCards?.pendingByRoom ?? {}).reduce((sum, count) => sum + (Number(count) || 0), 0) +
+                (Array.isArray(data?.pairing?.pendingIn) ? data.pairing.pendingIn.length : 0);
             return h(Rail, {
-                self,
+                self: self && { ...self, allowlisted: data?.readiness?.trusted > 0 },
                 pluginVersion: data?.pluginVersion,
                 preferenceBusy,
                 archivedRooms: data?.rooms?.archived ?? [],
@@ -9841,12 +11245,17 @@ function OwnerResultPanel(props) {
                 joinBusy: busy,
                 agents: railAgentsOf(agents.local, rooms, self?.nodeId ?? ''),
                 unreadMap,
+                contextCardPending: data?.contextCards?.pendingByRoom !== null &&
+                    typeof data?.contextCards?.pendingByRoom === 'object'
+                    ? data.contextCards.pendingByRoom
+                    : {},
                 activeId: nav.roomId,
                 onSelect: (roomId) => go({ view: 'rooms', roomId }),
                 onOpenAgent: openAgent,
                 onViewAgents: () => go({ view: 'agents', roomId: '' }),
                 unreadInbox,
                 taskTotal,
+                digestTotal,
                 railNotice: nav.notice,
                 railNoticeBad: nav.noticeBad,
                 notify: data?.notify,
@@ -10212,6 +11621,7 @@ function OwnerResultPanel(props) {
                     ? h(RoomPane, {
                         key: selected.id,
                         workTarget: nav.workTarget,
+                        pendingCount: data?.contextCards?.pendingByRoom?.[selected.id] ?? 0,
                         room: selected,
                         attachmentLimits: state.data?.roomAttachmentLimits,
                         sessionId: HUMAN_SESSION_ID,
@@ -10232,7 +11642,12 @@ function OwnerResultPanel(props) {
                         onToggleMessage: (id) => setExpandedMessages((current) => ({ ...current, [id]: current[id] !== true })),
                         peers,
                         peerSource: data?.peers,
+                        pairing: data?.pairing,
                         workProjects: data?.workProjects ?? [],
+                        contextPending: data?.contextCards?.pendingByRoom !== null &&
+                            typeof data?.contextCards?.pendingByRoom === 'object'
+                            ? data.contextCards.pendingByRoom
+                            : {},
                         teamAvailable: data?.teamAvailable,
                         readiness: data?.readiness,
                         agents,

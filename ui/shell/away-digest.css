@@ -1,0 +1,55 @@
+.lm-digest .lm-digestSince {
+  margin-top: 4px;
+}
+.lm-digestLoading {
+  max-width: 1040px;
+  margin: 0 auto 16px;
+}
+.lm-digestBox > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.lm-digestCount {
+  font-size: 11px;
+  min-width: 18px;
+  text-align: center;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.lm-digestRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--wc-line, var(--dsw-alias-border-l1));
+}
+.lm-digestRow:first-of-type {
+  border-top: 0;
+}
+.lm-digestInfo {
+  min-width: 0;
+}
+.lm-digestInfo strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.lm-digestJump {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+@container (max-width: 520px) {
+  .lm-digestRow {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+}
+.lm-digestPartial { overflow-wrap: anywhere; border-inline-start: 3px solid var(--dsw-alias-state-warn-primary); }
+.lm-digestPartial p { margin-top: 6px; }

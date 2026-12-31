@@ -6,6 +6,11 @@
         port: 45871
         discoveryPort: 45870
         clusterSecret: ''
+        # Device pairing: auto = new installs require pairing, existing
+        # installs stay open until switched in the panel; required = only
+        # paired (or trustedPeers) devices may deliver; open = legacy
+        # same-network delivery.
+        pairingMode: auto
         autoWake: true
         trustedPeers: []
         # Optional explicit addresses for broadcast-blocked networks.

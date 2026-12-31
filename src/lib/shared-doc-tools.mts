@@ -1,4 +1,4 @@
-/** Agent-only document tools; actor identity always comes from execute context. */
+/** Agent-only document and context-card tools; actor identity always comes from execute context. */
 import { CONTEXT_SELECTION_SCHEMA } from './room-context-protocol.mjs';
 export function sharedDocumentTools(node: MeshRecord, callerId: any) {
   const fields: MeshRecord = {
@@ -84,6 +84,64 @@ export function sharedDocumentTools(node: MeshRecord, callerId: any) {
           }),
         ),
       };
+    },
+  });
+  definitions.push({
+    name: 'lan_mesh_context_card',
+    description:
+      'Submit a context-card DRAFT summarising your own local session context for one room: goal, confirmed decisions, open questions and references (relative paths only, never code, secrets or absolute paths). The draft is stored on this machine only and is NOT shared with the room until the person here reviews and confirms it in the panel. Use it when asked to bring your local context into a room for joint clarification.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['roomId', 'goal'],
+      properties: {
+        roomId: fields.roomId,
+        goal: { type: 'string', description: 'What you are working towards, up to 2000 characters.' },
+        decisions: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Already-confirmed decisions, at most 20, each up to 500 characters.',
+        },
+        openQuestions: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Questions the room still needs to clarify, at most 20, each up to 500 characters.',
+        },
+        references: {
+          type: 'array',
+          description: 'At most 32 references. Paths must be relative to the workspace.',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['kind', 'label'],
+            properties: {
+              kind: { type: 'string', enum: ['file', 'document', 'message', 'link', 'other'] },
+              label: { type: 'string' },
+              path: { type: 'string', description: 'Relative path inside the workspace.' },
+              documentId: { type: 'string' },
+              revisionId: { type: 'string' },
+              contentHash: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['summary'],
+        properties: { summary: { type: 'string' } },
+      },
+      render: (_args: MeshRecord, value: any) => [{ type: 'text', text: value.summary }],
+    },
+    async execute(args: MeshRecord, exec: MeshRecord) {
+      const sessionId = callerId(exec);
+      if (!sessionId || sessionId === 'human' || sessionId.includes('/'))
+        throw Error('Context cards require the actual executing Agent');
+      await node.start();
+      const value = await node.submitContextCardDraft({ ...args, sessionId });
+      return { summary: JSON.stringify(value) };
     },
   });
   return definitions;

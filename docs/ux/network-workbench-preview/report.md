@@ -1,6 +1,8 @@
 # 网络总览独立视觉取证
 
-直接渲染实际 NetworkWorkbench 组件（fakeReact/h 静态导出），所有节点与状态为明确模拟数据，不连接真实节点。组件 CSS 由 `scripts/network-workbench-preview.mjs` 从 `ui/network/network-workbench.css` **整体重写注入**（sha1 `916537473c52c29e93827e6001bbf42ec6737318`，6879 字节），预览不可能停留在比组件更旧的样式上。宿主颜色变量为样例。
+直接渲染实际 NetworkWorkbench 组件（fakeReact/h 静态导出），所有节点与状态为明确模拟数据，不连接真实节点。组件 CSS 由 `scripts/network-workbench-preview.mjs` 从 `ui/network/network-workbench.css` **整体重写注入**（sha1 `cc0382ec5be320bacf900afb768e88e395ecdd1d`，7592 字节），预览不可能停留在比组件更旧的样式上。宿主颜色变量为样例。
+
+> 本机未找到 Chromium 浏览器：fixture 样式已按组件源刷新，但本次**没有做任何新测量**，截图与 preview-validation.json 均未刷新。下表是上一次真实浏览器（C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe，组件 CSS sha1 916537473c52c29e93827e6001bbf42ec6737318）留下的记录，仅作参考；装好浏览器后重跑即可获得本次证据。
 
 ## 测量结果
 

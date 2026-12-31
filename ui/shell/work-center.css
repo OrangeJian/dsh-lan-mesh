@@ -201,3 +201,26 @@
 .lm-welcome .lm-btn { margin-top:auto; }
 .lm-workCenter .lm-firstProject p { margin:8px 0 18px; }
 body:has(.lm-mainReturn) .lm-conversation.lm-workbenchReturn { display:none !important; }
+
+.lm-workCenter .lm-getStarted {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 16px;
+  padding: 0;
+  list-style: none;
+  margin: 20px 0;
+  counter-reset: steps;
+}
+.lm-getStarted li { counter-increment: steps; padding-left: 34px; position: relative; }
+.lm-getStarted li::before {
+  content: counter(steps);
+  position: absolute;
+  left: 0;
+  width: 24px;
+  line-height: 24px;
+  border-radius: 50%;
+  text-align: center;
+  background: var(--dsw-alias-bg-layer-2);
+}
+.lm-getStarted strong { font-size: 15px; }
+.lm-workCenter .lm-getStarted p { margin: 4px 0 0; }

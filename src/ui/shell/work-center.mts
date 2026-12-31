@@ -15,6 +15,7 @@ export function WorkCenter({
   onCreate,
   teamAvailable,
   readiness: check,
+  pendingCards = 0,
   self,
   version,
 }: {
@@ -30,6 +31,7 @@ export function WorkCenter({
   onCreate: () => void;
   teamAvailable: boolean;
   readiness?: MeshRecord;
+  pendingCards?: number;
   self?: MeshRecord;
   version?: string;
 }) {
@@ -122,6 +124,17 @@ export function WorkCenter({
     );
   }
   const firstRun = !todo && !stale && !model.active.length && !model.work.length && !count;
+  const paired = check?.paired ?? 0;
+  const pending = check?.pairingPending ?? 0;
+  const access = !check ? '正在读取设备状态' : check.pairing
+    ? check.trusted ? '允许已配对和白名单内的设备' : '仅允许已配对设备'
+    : check.trusted ? '未配对设备受白名单限制' : check.signed ? '未配对设备需共享口令' : '同网段设备可直接投递';
+  const needsPairing = check?.pairing && !paired && !check.trusted;
+  const nextSteps = [
+    pending && pending + ' 个配对请求',
+    pendingCards && pendingCards + ' 张摘要待确认',
+    count && count + ' 项任务待办',
+  ].filter(Boolean).join(' · ');
   const openTasks = model.work.filter((r) => !['done', 'accepted'].includes(r.status));
   return h(
     'section',
@@ -136,12 +149,14 @@ export function WorkCenter({
         h(
           'p',
           { 'aria-live': 'polite' },
-          firstRun ? '可以先在本机创建项目，也可以连接另一台设备。' : stale ? '当前为上次成功读取的记录' : count ? '有 ' + count + ' 项工作需要你处理' : '当前范围内没有待办',
+          stale ? '当前为上次成功读取的记录' : nextSteps || (firstRun
+            ? '先在本机整理项目，再邀请其他设备一起协作。' : '查看项目进展和离开期间的动态。'),
         ),
       ),
       h(
         'div',
         { className: 'lm-workButtons' },
+        !todo && (!firstRun || nextSteps) ? button('回来汇总', () => onGo('digest')) : null,
         button(refreshing ? '刷新中…' : '刷新', onRefresh),
         todo
           ? button('返回工作台', () => onGo('home'))
@@ -151,23 +166,25 @@ export function WorkCenter({
     firstRun ? h('div', { className: 'lm-welcome' },
       h('section', { className: 'lm-local' },
         h('small', null, '本机设备'),
-        h('h2', null, self?.name || '本机'),
+        h('h2', null, self?.selfName || self?.name || '本机'),
         h('code', null, self?.nodeId || '正在读取节点信息'),
-        h('p', null, check ? (check.signed ? '已启用消息签名' : '未启用消息签名') : '正在读取签名状态'),
+        h('p', null, access),
         button('管理与诊断', () => onGo('manage'))),
       h('section', null,
         h('small', null, '跨设备协作'),
-        h('h2', null, check?.pairing ? '等待配对' : check ? '已发现 ' + check.discovered + ' 台设备' : '正在检查网络'),
-        check?.pairing ? h('ol', null,
-          h('li', null, '让两台设备连接同一局域网，交换节点 ID。'),
-          h('li', null, '两端重启 mesh-web.command，分别填入对方的节点 ID 和相同的共享密钥。'),
-          h('li', null, '在网络总览确认设备，再互发一条测试消息。'))
-        : h('p', null, '在网络总览中查看其他设备，确认双方的连接状态。'),
+        h('h2', null, pending ? pending + ' 台设备等待确认' : paired ? '已配对 ' + paired + ' 台设备'
+          : check ? '已发现 ' + check.discovered + ' 台设备' : '正在检查网络'),
+        h('p', null, pending ? '请先与对方核对设备名称和节点 ID，再确认配对。'
+          : needsPairing ? '两端在同一局域网打开插件。在网络总览选择设备并发起配对，另一端核对身份后接受。'
+          : '在网络总览中选择设备，核对连接状态，再互发一条测试消息。'),
         button('打开网络总览', () => onGo('network'))))
       : null,
     firstRun ? h('section', { className: 'lm-firstProject' },
       h('h2', null, '开始第一次协作'),
-      h('p', null, '创建项目，在成员页邀请本机会话，再分配第一项任务。已有团队项目时，可以直接查找并加入。'),
+      h('ol', {className: 'lm-getStarted'},
+        h('li', null, h('strong', null, '新建项目'), h('p', null, '写下目标，或加入已有项目。')),
+        h('li', null, h('strong', null, '选本机 Agent'), h('p', null, '在成员页添加会话，在对话中 @ 它。')),
+        h('li', null, h('strong', null, '分享结论'), h('p', null, '点「整理上下文」，核对摘要后再分享。'))),
       button('项目列表', () => onGo('rooms'))) : null,
     !todo && check
       ? h(
@@ -179,9 +196,9 @@ export function WorkCenter({
             '双机自检 · ',
             stale
               ? '连接中断，以下为上次记录'
-              : check.discovered + ' 台已发现 · ' + check.matched + ' 台在本机白名单',
+              : check.discovered + ' 台已发现 · ' + paired + ' 台已配对 · ' + check.matched + ' 台在本机白名单',
             check.receipts !== 'sqlite' ? ' · 已读存储异常' : '',
-            !check.signed ? ' · 消息未签名' : '',
+            !check.signed && !check.pairing && !check.trusted ? ' · 未配对设备无需口令' : '',
           ),
           h(
             'p',
@@ -207,12 +224,10 @@ export function WorkCenter({
           h(
             'p',
             null,
-            check.signed ? '本机已配置签名。请核对双方密钥一致。' : '请先设置双方共享密钥，再发送协作内容。',
-            check.pairing
-              ? '等待配对。重启验收脚本并输入对方节点 ID。'
-              : check.trusted
-                ? '白名单共 ' + check.trusted + ' 台，请确认对方也已添加本机。'
-                : '尚未限制来源节点，请配置白名单。',
+            access + '。已配对设备使用各自的配对密钥。',
+            check.signed ? '其他获准设备需使用相同的共享口令。' : '',
+            check.trusted ? '白名单共 ' + check.trusted + ' 台。' : '',
+            needsPairing ? '可在网络总览中发起配对。' : '',
           ),
           h(
             'p',
@@ -222,6 +237,10 @@ export function WorkCenter({
               : check.receipts === 'log'
                 ? 'SQLite 不可用。人类已读使用日志，Agent 已读仅保存在内存。'
                 : 'SQLite 写入出现异常。请检查磁盘空间和权限后重启。',
+            check.projectMessages === 'sqlite' ? ' · 项目聊天使用 SQLite'
+              : check.projectMessages === 'degraded' ? ' · 项目聊天已回退到日志' : ' · 项目聊天使用日志',
+            check.projects?.mode === 'sqlite' ? ' · 项目与文档使用 SQLite' : ' · 项目库未就绪',
+            check.projects?.pending >= 0 ? ' · 待补发 ' + check.projects.pending + ' 条' : ' · 离线队列不可用',
             ' · 历史窗口外未读 ' + check.olderUnread + ' 条',
           ),
           h(
@@ -264,6 +283,13 @@ export function WorkCenter({
             ['未完成任务', openTasks.length],
             ['已加入项目', model.active.length],
           ].map(([label, n]) => h('div', { key: label }, h('small', null, label), h('strong', null, n))),
+        )
+      : null,
+    todo
+      ? h(
+          'p',
+          { className: 'lm-workHint' },
+          '待办跨所有房间汇总需要你处理的事项（审批、验收、分配）；收件箱看的是消息和未读，两边互不替代。',
         )
       : null,
     firstRun ? null : h(

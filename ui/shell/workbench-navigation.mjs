@@ -11,6 +11,7 @@ export function WorkbenchNavigation({ h, rooms = [], archivedRooms = [], view, r
         projects: '我的项目',
         archived: '已归档',
         home: '工作台',
+        digest: '回来汇总',
         todos: '我的待办',
         network: '网络总览',
         inbox: '收件箱',
@@ -24,7 +25,7 @@ export function WorkbenchNavigation({ h, rooms = [], archivedRooms = [], view, r
     const current = roomId && allowed.some((r) => r.id === roomId)
         ? 'room:' + roomId
         : 'view:' +
-            (['home', 'todos', 'network', 'inbox', 'manage', 'rooms', 'agents'].includes(view) ? view : 'inbox');
+            (['home', 'digest', 'todos', 'network', 'inbox', 'manage', 'rooms', 'agents'].includes(view) ? view : 'inbox');
     return h('div', { className: 'lm-workbenchNavigationWrap' }, h('nav', { className: 'lm-workbenchNavigation', 'aria-label': copy.switch }, h('button', {
         type: 'button',
         className: 'lm-navBtn lm-workbenchReturn lm-mainReturn',
@@ -46,7 +47,7 @@ export function WorkbenchNavigation({ h, rooms = [], archivedRooms = [], view, r
             if (target)
                 onNavigate(target);
         },
-    }, h('optgroup', { label: copy.workspaces }, ...['home', 'todos', 'network', 'inbox', 'manage', 'rooms', 'agents'].map((id) => h('option', { key: id, value: 'view:' + id }, copy[id]))), mine.length
+    }, h('optgroup', { label: copy.workspaces }, ...['home', 'digest', 'todos', 'network', 'inbox', 'manage', 'rooms', 'agents'].map((id) => h('option', { key: id, value: 'view:' + id }, copy[id]))), mine.length
         ? h('optgroup', { label: copy.projects }, ...mine.map((room) => h('option', { key: room.id, value: 'room:' + room.id }, `${room.name || room.id} · ${room.id}`)))
         : null, past.length
         ? h('optgroup', { label: copy.archived }, ...past.map((room) => h('option', { key: room.id, value: 'room:' + room.id }, `${room.name || room.id} · ${room.id}`)))
